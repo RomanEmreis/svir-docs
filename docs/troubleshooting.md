@@ -16,7 +16,7 @@ What a symptom usually means. For what each error kind is, see
 | Symptom | Usual cause |
 |---|---|
 | `Config`: "plain HTTP to a host that is not loopback" | The URL is `http://` to another machine. Use `https://`, or `.allow_http()` for a trusted network |
-| `Config`: "an https URL needs the `tls-ring` or the `tls-aws-lc` feature" | The default build has no TLS. Add `features = ["tls-ring"]`, or `["tls-aws-lc"]`; see [Features and TLS](./client/features#tls-and-the-crypto-provider) |
+| `Config`: "an https URL needs the `tls-ring` or the `tls-aws-lc` feature" | The built-in transport has no TLS in the default build. Add `features = ["tls-ring"]`, or `["tls-aws-lc"]`; see [Features and TLS](./client/features#tls-and-the-crypto-provider). A backend of your own needs neither |
 | `Config`: "the API key variable ... is not set" | `api_key_env` names a variable the process does not have. svir reads no `.env` file |
 | `Config`: "http() must be called before layers are added" | Move `.http(backend)` above `.layer(..)` and `.wrap(..)` |
 | `Config`: "a header name is not valid" | A name given to `.header(..)` has a space or another character a header name cannot have |
@@ -48,10 +48,11 @@ What a symptom usually means. For what each error kind is, see
 | `Unsupported`: "a tool call is required, and the request offers no tools" | `ToolChoice::Required` on a request with no tools. Add them with `.tool(..)` or `.tools(&toolbox)` |
 | `Unsupported`: "a call is required of a tool the request does not offer" | `ToolChoice::tool(name)` names a tool that is not in the request: a typo, or a tool not added |
 | `Unsupported`, detail "HTTP 400", on a request with a tool choice or a response format | The server does not take it, and svir never sends the request without it. LM Studio rejects a named tool (use `Required` with that one tool) and `ResponseFormat::Json` (use a `Schema`). OpenAI rejects `Json` unless the messages say "JSON"; OpenAI and Azure OpenAI reject a strict schema whose objects do not list every property as required with `additionalProperties: false` |
+| `Attachment`: "the file could not be read" | The path does not exist, or the process cannot read it; `source()` says why. In every `Attachment` error, `error.part()` says which attachment it was |
 | `Attachment`: "an image has no media type" | An extension other than `png`, `jpg`, `jpeg`, `gif`, `webp`. Add `.media_type(..)` |
 | `Attachment`: "a text file is not UTF-8" | `TextFile` is for text. Send an image as `Image`; convert anything else first |
-| `Attachment`: "a text file is not the escaped length it declares" | `TextFile::escaped_len` declared a length the file cannot have, or one text in memory does not have. Measure the whole file with `svir::body::escaped_len` |
-| `Attachment`: "an attachment changed after the body was built, or is not the length it declares" | The file was written to between measuring and sending, or its declared `escaped_len` is wrong |
+| `Attachment`: "a text file is not the escaped length it declares" | `TextFile::escaped_len` declared a length the file does not have, or the file changed and kept its size. Measure the whole file with `svir::body::escaped_len` |
+| `Attachment`: "the file changed size after the body was built" or "the file changed after the body was built" | The file was written to between measuring and sending |
 
 ### While the answer streams
 
@@ -77,6 +78,7 @@ What a symptom usually means. For what each error kind is, see
 | `done.text` is empty and `finish` is `Length` | Reasoning used the whole output budget. Raise `max_tokens`, or lower the effort |
 | `finish` is `Length`, `done.calls` is empty, and `done.cut_calls` is not | The output limit cut the model off while it wrote tool calls. Raise `max_tokens`; the cut calls are for display, not to run |
 | `done.text` is empty and `finish` is `ToolCalls` | Not a failure: the model is waiting for tool results |
+| No `Event::Reasoning` from the hosted Responses API, though the model reasons | svir asks for no reasoning summary, which the latest models refuse to an organization that has not been verified. The reasoning is kept encrypted in `done.reasoning` and goes back with the next request |
 | `finish` is `ContentFilter`, though the whole answer streamed | Azure's asynchronous content filter vets the answer after streaming it, and blocked part of it. Withdraw the text the user was shown |
 | `finish` is `Refusal` | The model would not answer, and `done.text` is its refusal: show it. Asked for a format, OpenAI's models refuse rather than give an answer they will not put in it |
 | `parse` fails: "the answer is not whole: it finished with Length" | The output limit cut the answer off: raise `max_tokens`. With another finish named, the text is not the answer asked for either |
@@ -104,7 +106,8 @@ What a symptom usually means. For what each error kind is, see
 | The trait `JsonSchema` is not implemented | Your `schemars` is not version 1, so its derive is a different trait |
 | Cannot find `Trace` in `svir::layer` | Enable the `tracing` feature |
 | Cannot find `Client` in `svir` | `default-features = false` turned the `client` feature off |
-| `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::anthropic::messages::..` |
+| `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| Cannot find `testing` in `svir` | Enable the `testing` feature, under `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | A client with a custom backend is `Client<Backend>`; name the type, or be generic over `B: svir::http::Backend` |
 | A future is not `Send`, in a `Layer` or `Toolbox` impl | Something that is not `Send` (an `Rc`, a `std::sync::MutexGuard`) is held across an `.await` |
 | Expected `ToolResult`, found `Result<..>` in `Toolbox::call` | `call` returns a result for the model, never an error: turn the failure into `ToolResult::error(&call.id, message)` |

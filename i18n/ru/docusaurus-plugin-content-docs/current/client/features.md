@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 title: Фичи и TLS
 description: Фичи Cargo, что включает каждая и как выбрать криптопровайдер для rustls.
 ---
@@ -12,13 +12,14 @@ svir — один крейт без процедурных макросов. Е�
 | Фича | Включает | По умолчанию |
 |---|---|---|
 | `client` | `Client`, `EventStream`, транспорт на hyper, вложения с диска | Да |
-| `tls-ring` | HTTPS через rustls с провайдером ring и корнями webpki | Нет |
-| `tls-aws-lc` | HTTPS через rustls с провайдером aws-lc-rs и корнями webpki | Нет |
+| `tls-ring` | HTTPS во встроенном транспорте, через rustls с провайдером ring и корнями webpki | Нет |
+| `tls-aws-lc` | HTTPS во встроенном транспорте, через rustls с провайдером aws-lc-rs и корнями webpki | Нет |
 | `schemars` | `Tools::add` и `Schema::of`, которые выводят из типа схему входных данных инструмента и схему ответа | Нет |
 | `tracing` | [Слой `Trace`](./layers#trace) | Нет |
+| `testing` | [`svir::testing`](./testing): сервер модели по сценарию для ваших тестов, вместе с `client` | Нет |
 
-Оба протокола, Chat Completions и Anthropic Messages API, всегда входят в
-крейт: протокол, которому не нужно ничего сверх того, что в svir уже есть, не
+Все три протокола, Chat Completions, OpenAI Responses API и Anthropic Messages
+API, всегда входят в крейт: протокол, которому не нужно ничего сверх того, что в svir уже есть, не
 выносится в фичу.
 
 По `Cargo.toml` проекта видно, что ему доступно:
@@ -29,6 +30,7 @@ svir — один крейт без процедурных макросов. Е�
 | `features = ["tls-ring"]` или `["tls-aws-lc"]` | Клиент по HTTP и HTTPS |
 | `features = ["schemars"]` | `Tools::add` и `Schema::of`; крейту для derive нужен ещё `schemars = "1"` |
 | `features = ["tracing"]` | Слой `Trace` |
+| `features = ["testing"]` в `[dev-dependencies]` | `MockServer`, `Scripted`, `Reply` и `Answer` в тестах |
 | `default-features = false` | Только типы и кодеки: нет `Client`, `EventStream`, слоёв и вложений с диска. См. [Кодек сам по себе](../advanced/codec) |
 
 Что ещё нужно вашему крейту и когда:
@@ -58,9 +60,10 @@ svir = { version = "0.2", features = ["tls-ring"] }
 ```
 
 Без них URL `https://` — ошибка `Config` в `build()`, и ошибка называет обе
-фичи. Встроенный транспорт не следует редиректам, не использует прокси и
-доверяет корням по умолчанию; для всего остального см.
-[Собственный HTTP-бэкенд](./custom-backend).
+фичи. [Собственный бэкенд](./custom-backend) приносит свой TLS, поэтому клиент
+с ним принимает URL `https://` без этих фич. Встроенный транспорт не следует
+редиректам, не использует прокси и доверяет корням по умолчанию; для всего
+остального см. [Собственный HTTP-бэкенд](./custom-backend).
 
 svir всегда явно передаёт свой провайдер в rustls, поэтому работает с любым.
 Но выбор всё равно важен для остальной сборки: rustls выбирает провайдер по

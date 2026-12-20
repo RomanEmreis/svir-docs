@@ -13,11 +13,12 @@ Match on the kind, never on the text.
 |---|---|
 | `kind()` | An `ErrorKind`: what went wrong, in terms code can act on |
 | `is_retryable()` | Whether the same request can succeed later |
-| `retry_after()` | How long the server asked to wait, if it said (capped at 30 s) |
+| `retry_after()` | How long the server asked to wait, if it said, in seconds or as an HTTP date (capped at 30 s) |
 | `is_unsent()` | The request never reached the server: the connection could not be made |
 | `status()` | The HTTP status of a response that was not a success; `None` for any other failure |
 | `detail()` | A short description written by svir |
 | `server_message()` | The server's own words, if it sent any |
+| `part()` | Which attachment an `Attachment` error is about; see [which attachment](#which-attachment) |
 | `source()` | The underlying error, through `std::error::Error` |
 
 `Display` is the kind's description and the detail. It never contains the API
@@ -38,7 +39,7 @@ key, the request URL, headers, or the server's message, so it is safe to log.
 | `Protocol` | no | A malformed or inconsistent response | Report it, with the raw stream |
 | `Unsupported` | no | Something svir or the wire API cannot represent, such as a Messages request without `max_tokens`; a tool call required that the request cannot make; an unexpected status; a response that is not an event stream | See [Troubleshooting](./troubleshooting) |
 | `ResponseLimit` | no | The response passed a configured [limit](./advanced/strictness#limits) | Raise `Limits` on purpose |
-| `Attachment` | no | A file could not be read, is not what it claims, or changed | Fix the file or its media type |
+| `Attachment` | no | A file could not be read, is not what it claims, or changed | Fix the file or its media type; `part()` says which |
 | `Config` | no | The URL, the key source, or a header is not acceptable | Fix the builder call |
 
 `ErrorKind` is `#[non_exhaustive]`: a `match` needs a wildcard arm. A context
@@ -89,6 +90,26 @@ async fn ask(client: &Client, request: &Request) -> Next {
 - For retries before the response starts, prefer the
   [`Retry` layer](./client/layers#retry) to a hand-written loop.
 - Return `svir::Error` from your functions, or convert it and keep the kind.
+
+## Which attachment
+
+`Display` of an `Attachment` error is `an attachment could not be sent`, then
+the case, such as `the file could not be read`. `error.part()` says which
+attachment it was, as `(message, part)`: the index of its message in
+`request.messages` and of the part in that message's `parts`. The error carries
+no path and no file name, which may be private, so name the file to the person
+yourself:
+
+```rust
+use svir::prelude::*;
+
+fn describe(error: &Error) -> String {
+    match error.part() {
+        Some((message, part)) => format!("{error} (message {message}, part {part})"),
+        None => error.to_string(),
+    }
+}
+```
 
 ## The server's own message
 

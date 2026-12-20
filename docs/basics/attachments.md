@@ -29,8 +29,8 @@ fn attachments(photo: Vec<u8>) -> Message {
 
 ## Images
 
-Images travel as base64: a data URL in Chat Completions, an `image` block in the
-Messages API.
+Images travel as base64: a data URL in Chat Completions and the Responses API,
+an `image` block in the Messages API.
 
 - The media type comes from the extension for `png`, `jpg`, `jpeg`, `gif`, and
   `webp`. Anything else needs `.media_type(..)`, or sending fails with
@@ -43,8 +43,8 @@ Messages API.
 ## Text files
 
 Text files travel as text inside the message, wrapped with their name: in the
-one text of a Chat Completions message, or as a text block of their own in the
-Messages API, where every part keeps its place.
+one text of a Chat Completions message, or as a text of their own in the
+Responses and Messages APIs, where every part keeps its place.
 
 - They must be UTF-8. `TextFile` is for text: send an image as `Image`, and
   convert anything else first.
@@ -123,7 +123,8 @@ fn attach(path: &str, escaped: u64) -> TextFile {
   measured as it arrives. It does not check that the bytes are UTF-8.
 - A length the file cannot have, or one it turns out not to have while it
   streams, fails with `ErrorKind::Attachment`, and so does a file that is not
-  UTF-8. No body goes out that disagrees with its `Content-Length`.
+  UTF-8. No body goes out that disagrees with its `Content-Length`, and
+  [`error.part()`](../errors#which-attachment) says which attachment failed.
 - Text in memory (`TextFile::text`) is measured anyway; a declared length
   that disagrees fails when the body is built.
 - Images need no declaration: their base64 length follows from their size.

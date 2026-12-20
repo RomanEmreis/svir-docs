@@ -45,8 +45,8 @@ fn request(question: &str) -> Request {
 | `reasoning(effort)` | Насколько глубоко модели рассуждать |
 | `max_tokens(n)` | Максимум генерируемых токенов. На большинстве серверов рассуждения тоже в него входят. Messages API требует его |
 | `temperature(t)` | Температура сэмплирования |
-| `include_usage(bool)` | Переопределяет умолчание клиента (включено) — запрашивать ли расход токенов. Только Chat Completions: Messages API сообщает его всегда |
-| `send_reasoning(bool)` | Отправляет рассуждения Chat Completions из прошлых ответов обратно (по умолчанию выключено). Messages API свои получает всегда |
+| `include_usage(bool)` | Переопределяет умолчание клиента (включено) — запрашивать ли расход токенов. Только Chat Completions: Responses API и Messages API сообщают его всегда |
+| `send_reasoning(bool)` | Отправляет рассуждения Chat Completions из прошлых ответов обратно (по умолчанию выключено). Responses API и Messages API свои получают всегда |
 
 Неустановленное не отправляется: запрос без `max_tokens` или `temperature`
 оставляет их на усмотрение сервера, а выбор инструмента или формат ответа,
@@ -109,12 +109,15 @@ fn compare() -> Request {
 задан и никогда не подменяется тем, который сервер примет: какие уровни
 принимать, решает сама модель.
 
-| `Effort` | Chat Completions | Messages API |
-|---|---|---|
-| не задан | ничего | ничего |
-| `Off` | `reasoning_effort: "none"` | `thinking: {type: "disabled"}` |
-| `Minimal` | `"minimal"` | `Unsupported`: такого уровня у API нет |
-| от `Low` до `Max` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | `thinking: {type: "adaptive", display: "summarized"}` и `output_config.effort` этого уровня |
+| `Effort` | Chat Completions | Responses API | Messages API |
+|---|---|---|---|
+| не задан | ничего | ничего | ничего |
+| `Off` | `reasoning_effort: "none"` | `reasoning.effort: "none"` | `thinking: {type: "disabled"}` |
+| `Minimal` | `"minimal"` | `"minimal"` | `Unsupported`: такого уровня у API нет |
+| от `Low` до `Max` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | Те же имена | `thinking: {type: "adaptive", display: "summarized"}` и `output_config.effort` этого уровня |
+
+Responses API отправляет только глубину и не просит сводку рассуждений:
+новейшие модели отказывают в ней организации, которая не прошла верификацию.
 
 В Messages API уровень включает адаптивные рассуждения, потому что некоторые
 модели без просьбы не рассуждают, и просит их краткое изложение, потому что

@@ -1,7 +1,7 @@
 # Migration
 
 What changes between svir releases: for a project locked on an older one, and
-for an upgrade. The rest of this skill describes svir 0.2.
+for an upgrade. The rest of this skill describes svir 0.2.2.
 
 ## Contents
 
@@ -17,6 +17,7 @@ after it:
 
 | Locked on | What it lacks, or does differently |
 |---|---|
+| 0.2.1 | No Responses API (`Client::openai_responses`, `svir::openai::responses`), no `ReasoningSource::Encrypted` or `Reasoning::id`, no `svir::testing` (test with a `Backend` of one's own), no `error.part()`. A `Retry-After` written as an HTTP date is ignored. A client with a custom backend still needs a TLS feature for an `https://` URL |
 | 0.2.0 | `Tools::add` with an argument type that has no fields derives a schema without `properties`, which LM Studio refuses with 400: describe such a tool with `add_tool(Tool::new(..), ..)` |
 | 0.1.x | No Messages API (`Client::anthropic`, `svir::anthropic`), no `Reasoning::signature`, no `Completion::parts`, no `image_tokens`, no `ClientBuilder::base_url`. TLS is the `tls` feature, on by default; `tls-ring` does not exist. An image counts as all its bytes in `context_tokens`. A 529 is `Unsupported` |
 | 0.1.6 | No `Effort::Minimal` or `Effort::Max`, no `Completion::cut_calls`, no `ClientBuilder::lean_retry`. With a `Length` finish, calls the output limit may have cut short are in `calls`: check the finish before running them. A call with no ID or no name in such an answer fails with `Protocol` |
@@ -37,6 +38,13 @@ Each 0.2 release is drop-in for code, with these changes in behavior:
 
 - **0.2.1**: a schema derived from a type with no fields, by `Tools::add` or
   `Schema::of`, has `"properties": {}`.
+- **0.2.2**: an `Attachment` error's `Display` is "an attachment could not be
+  sent: " and the case, and the cases the body stream finds are told apart:
+  code that matched the old text matches `kind()`, and `error.part()` says
+  which attachment. A `Retry-After` written as an HTTP date is read, capped
+  at 30 s, and the `Retry` layer waits that long instead of its own backoff.
+  A client with a custom backend takes an `https://` URL without a TLS
+  feature.
 
 ## Upgrading to 0.2
 

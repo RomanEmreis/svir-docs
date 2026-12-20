@@ -108,7 +108,7 @@ function WorksWith() {
       <div className="container">
         <p className={styles.worksWithLabel}>
           <Translate id="homepage.worksWith.label">
-            Speaks Chat Completions and the Anthropic Messages API, as served by
+            Speaks Chat Completions, the OpenAI Responses API, and the Anthropic Messages API, as served by
           </Translate>
         </p>
         <ul className={styles.servers}>

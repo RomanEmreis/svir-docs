@@ -11,10 +11,11 @@ svir is a small, composable Rust SDK for talking to large language models: the
 wire protocol between your application and a model server, and nothing it does
 not need.
 
-It speaks two wire APIs, always streamed, behind the same types:
+It speaks three wire APIs, always streamed, behind the same types:
 **OpenAI-compatible Chat Completions**, as served by LM Studio, llama.cpp,
-vLLM, mlx-lm, mlx-vlm, Azure OpenAI, and hosted endpoints, and the
-**Anthropic Messages API**, hosted or on a server with a Messages endpoint.
+vLLM, mlx-lm, mlx-vlm, Azure OpenAI, and hosted endpoints, the **OpenAI
+Responses API**, hosted or on a server that serves it, and the **Anthropic
+Messages API**, hosted or on a server with a Messages endpoint.
 
 :::warning[Preview]
 svir is in preview. The public API may still change between `0.x` releases.
@@ -93,10 +94,11 @@ What this shows, and what every svir program repeats:
   arrive; the last one, `Event::Completed`, carries the whole answer.
 - Dropping the stream cancels the request.
 
-The same program talks to the Anthropic Messages API with
-`Client::anthropic()` in place of `Client::openai(url)`, and a `max_tokens` on
-the request, which that API requires; see
-[Anthropic Messages](./client/anthropic).
+The same program talks to the OpenAI Responses API with
+`Client::openai_responses(url)` in place of `Client::openai(url)`; see
+[OpenAI Responses](./client/responses). It talks to the Anthropic Messages API
+with `Client::anthropic()`, and a `max_tokens` on the request, which that API
+requires; see [Anthropic Messages](./client/anthropic).
 
 ## What it covers
 
@@ -110,10 +112,10 @@ The core is the protocol:
   estimate that refuses a request too long for the context, with each image
   capped at what a model may charge for one.
 - **Decoder**: SSE framing, tool calls assembled across deltas or blocks,
-  reasoning from `reasoning_content`, `reasoning`, inline `<think>` tags, or
-  signed thinking blocks, usage, errors inside the stream, and hard limits.
-  Strict by default, lenient on request. An answer keeps its blocks in order,
-  so it goes back to the server as it came.
+  reasoning from `reasoning_content`, `reasoning`, inline `<think>` tags,
+  signed thinking blocks, or encrypted reasoning items, usage, errors inside
+  the stream, and hard limits. Strict by default, lenient on request. An answer
+  keeps its blocks in order, so it goes back to the server as it came.
 - **Transport**: HTTP, and HTTPS with the rustls provider you choose, with
   optional Bearer authentication, typed status mapping, timeouts, and
   cancellation by drop.
@@ -129,6 +131,8 @@ On top of it, opt-in:
 - **[Tools](./basics/tools)**: a `Toolbox` trait for anything that describes
   tools to a model and answers its calls, and `Tools`, a plain registry of
   typed handlers. No macros.
+- **[Testing](./client/testing)**: `svir::testing`, a scripted model server
+  for your own tests, on loopback or with no socket.
 
 Not covered, on purpose: an agent loop, session history, storage, and MCP.
 Those belong to the application. svir gives it the pieces, and the pages here

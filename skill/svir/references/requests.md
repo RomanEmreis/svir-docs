@@ -35,7 +35,7 @@ returns it.
 | `max_tokens(n)` | The most tokens to generate. On most servers reasoning counts toward it. **The Messages API requires it** |
 | `temperature(t)` | Sampling temperature |
 | `include_usage(bool)` | Overrides the client's default (on) of asking for token counts. Chat Completions only |
-| `send_reasoning(bool)` | Sends Chat Completions reasoning from earlier answers back (off by default). The Messages API always gets its own back |
+| `send_reasoning(bool)` | Sends Chat Completions reasoning from earlier answers back (off by default). The Responses and Messages APIs always get their own back |
 
 Nothing is sent unless it is set: a request without `max_tokens` or
 `temperature` leaves them to the server, and a tool choice or a response
@@ -161,12 +161,12 @@ the server. `Off` asks for no reasoning; whether the model obeys is the
 model's business. A level is sent as set and never moved to one the server
 takes: which levels a model takes is the model's.
 
-| `Effort` | Chat Completions | Messages API (svir 0.2) |
-|---|---|---|
-| unset | nothing | nothing |
-| `Off` | `reasoning_effort: "none"` | `thinking: {type: "disabled"}`; a model that cannot turn thinking off answers 400 |
-| `Minimal` | `"minimal"` | `Unsupported` before sending |
-| `Low` to `Max` | `"low"` ... `"max"` | adaptive thinking with a summarized display, at `output_config.effort` |
+| `Effort` | Chat Completions | Responses API (svir 0.2.2) | Messages API (svir 0.2) |
+|---|---|---|---|
+| unset | nothing | nothing | nothing |
+| `Off` | `reasoning_effort: "none"` | `reasoning.effort: "none"` | `thinking: {type: "disabled"}`; a model that cannot turn thinking off answers 400 |
+| `Minimal` | `"minimal"` | `"minimal"` | `Unsupported` before sending |
+| `Low` to `Max` | `"low"` ... `"max"` | the same names; no summary asked for | adaptive thinking with a summarized display, at `output_config.effort` |
 
 A Chat Completions server that rejects the field is handled by the client: the request is sent
 again without it, once, and the server is remembered. No code is needed for
@@ -214,11 +214,11 @@ async fn river(client: &Client) -> Result<River, Box<dyn std::error::Error>> {
 }
 ```
 
-| `response_format(..)` | Chat Completions | Messages API | The answer |
-|---|---|---|---|
-| `ResponseFormat::Text` | Nothing | Nothing | Text of any shape. The default |
-| `ResponseFormat::Json` | `{"type": "json_object"}` | `Unsupported` | A JSON object of any shape |
-| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `output_config.format`, without the name or `strict` | JSON that matches the schema |
+| `response_format(..)` | Chat Completions | Responses API | Messages API | The answer |
+|---|---|---|---|---|
+| `ResponseFormat::Text` | Nothing | Nothing | Nothing | Text of any shape. The default |
+| `ResponseFormat::Json` | `{"type": "json_object"}` | `text.format: {"type": "json_object"}` | `Unsupported` | A JSON object of any shape |
+| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `text.format: {"type": "json_schema", name, schema}` | `output_config.format`, without the name or `strict` | JSON that matches the schema |
 
 A schema written by hand:
 

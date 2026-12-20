@@ -49,11 +49,11 @@ back into the type is the check. Nothing else checks it.
 
 ## The formats
 
-| `response_format(..)` | Chat Completions | Messages API | The answer |
-|---|---|---|---|
-| `ResponseFormat::Text` | Nothing | Nothing | Text of any shape. The default |
-| `ResponseFormat::Json` | `{"type": "json_object"}` | `Unsupported`: no layout without a schema | A JSON object of any shape |
-| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `output_config.format: {"type": "json_schema", "schema": ...}` | JSON that matches the schema |
+| `response_format(..)` | Chat Completions | Responses API | Messages API | The answer |
+|---|---|---|---|---|
+| `ResponseFormat::Text` | Nothing | Nothing | Nothing | Text of any shape. The default |
+| `ResponseFormat::Json` | `{"type": "json_object"}` | `text.format: {"type": "json_object"}` | `Unsupported`: no layout without a schema | A JSON object of any shape |
+| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `text.format: {"type": "json_schema", "name": ..., "schema": ...}` | `output_config.format: {"type": "json_schema", "schema": ...}` | JSON that matches the schema |
 
 `response_format` takes a `Schema` as it is; `ResponseFormat::Schema(schema)`
 is the same thing. A `Text` format is not sent: it is every server's default.
@@ -80,10 +80,10 @@ fn weather(city: &str) -> Request {
 }
 ```
 
-- **The name** is required by Chat Completions: ASCII letters, digits, `_`,
-  and `-`, at most 64 characters. `Schema::of` names the schema after the
-  type. The Messages API has no field for it, nor for `strict`: it always
-  holds the answer to the schema.
+- **The name** is required by Chat Completions and the Responses API: ASCII
+  letters, digits, `_`, and `-`, at most 64 characters. `Schema::of` names the
+  schema after the type. The Messages API has no field for it, nor for
+  `strict`: it always holds the answer to the schema.
 - **`Schema::of::<T>()`** needs svir's `schemars` feature and `schemars = "1"`
   in your crate, as [`Tools::add`](./tools#schemas-from-types) does. The
   schema is the type's, with its doc comments as descriptions.
@@ -104,8 +104,8 @@ default and sent only when on.
   `Option` out of `required`.
 - **Local servers** (LM Studio, llama.cpp, vLLM, mlx-vlm) constrain sampling
   to the schema, strict or not, on Chat Completions. mlx-lm reads no response
-  format at all, nor does LM Studio's Messages endpoint: the answer is free
-  text, and `parse` fails.
+  format at all, nor do LM Studio's Responses and Messages endpoints: the
+  answer is free text, and `parse` fails.
 
 svir does not rewrite a derived schema to fit: rewritten, it would no longer
 say what the type says.

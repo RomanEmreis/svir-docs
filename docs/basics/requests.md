@@ -43,8 +43,8 @@ and dropping its result changes nothing.
 | `reasoning(effort)` | How much the model should reason |
 | `max_tokens(n)` | The most tokens to generate. On most servers reasoning counts toward it. The Messages API requires it |
 | `temperature(t)` | Sampling temperature |
-| `include_usage(bool)` | Overrides the client's default (on) of asking for token counts. Chat Completions only: the Messages API always reports them |
-| `send_reasoning(bool)` | Sends Chat Completions reasoning from earlier answers back (off by default). The Messages API always gets its own back |
+| `include_usage(bool)` | Overrides the client's default (on) of asking for token counts. Chat Completions only: the Responses and Messages APIs always report them |
+| `send_reasoning(bool)` | Sends Chat Completions reasoning from earlier answers back (off by default). The Responses and Messages APIs always get their own back |
 
 Nothing is sent unless it is set: a request without `max_tokens` or
 `temperature` leaves them to the server, and a tool choice or a response
@@ -108,12 +108,16 @@ reasoning; whether the model obeys is up to the model. A level is sent as
 set and never moved to one the server takes: which levels a model takes is
 the model's.
 
-| `Effort` | Chat Completions | Messages API |
-|---|---|---|
-| unset | nothing | nothing |
-| `Off` | `reasoning_effort: "none"` | `thinking: {type: "disabled"}` |
-| `Minimal` | `"minimal"` | `Unsupported`: the API has no such level |
-| `Low` to `Max` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | `thinking: {type: "adaptive", display: "summarized"}` and `output_config.effort` at that level |
+| `Effort` | Chat Completions | Responses API | Messages API |
+|---|---|---|---|
+| unset | nothing | nothing | nothing |
+| `Off` | `reasoning_effort: "none"` | `reasoning.effort: "none"` | `thinking: {type: "disabled"}` |
+| `Minimal` | `"minimal"` | `"minimal"` | `Unsupported`: the API has no such level |
+| `Low` to `Max` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | The same names | `thinking: {type: "adaptive", display: "summarized"}` and `output_config.effort` at that level |
+
+The Responses API sends the effort alone and asks for no summary of the
+reasoning: the latest models refuse one to an organization that has not been
+verified.
 
 On the Messages API a level turns adaptive thinking on, since some models do
 not think unless asked, and asks for a summary of it, since some return

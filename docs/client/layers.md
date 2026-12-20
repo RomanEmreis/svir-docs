@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 title: Layers
 description: Middleware around every call. Retry, Timeout and Trace, closures, and layers of your own.
 ---
@@ -36,7 +36,7 @@ them as trait objects, so its type stays `Client` whatever they are.
 |---|---|
 | `Retry::connect(n)` | Retries a call whose request never reached the server: a refused or timed-out connection. Always safe |
 | `Retry::transient(n)` | Also retries timeouts, rate limits, and server errors that came before the answer started |
-| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set. It doubles each time, up to 30 s. A `Retry-After` from the server wins |
+| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set. It doubles each time, up to 30 s. A `Retry-After` from the server wins, in seconds or as an HTTP date |
 | `Timeout::first_token(d)` | Nothing of the answer (text, reasoning, a piece of a tool call) within `d` of the call |
 | `Timeout::idle(d)` | The server silent for `d` |
 | `Timeout::total(d)` | The answer not complete within `d` of the call |

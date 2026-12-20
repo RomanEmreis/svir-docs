@@ -21,7 +21,7 @@
     "message": "Agent Skill"
   },
   "homepage.worksWith.label": {
-    "message": "Работает с Chat Completions и Anthropic Messages API на серверах"
+    "message": "Работает с Chat Completions, OpenAI Responses API и Anthropic Messages API на серверах"
   },
   "homepage.worksWith.hosted": {
     "message": "OpenAI-совместимые эндпоинты"

@@ -49,10 +49,10 @@ After `Completed`, or after an `Err`, `next()` returns `None`. `Event` is
 |---|---|---|
 | `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, or `Refusal` |
 | `text` | `String` | The answer, exactly as sent |
-| `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per thinking block from the Messages API |
+| `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per reasoning item from the Responses API, one per thinking block from the Messages API |
 | `calls` | `Vec<ToolCall>` | Complete tool calls, in order. Empty with a `Length` finish |
 | `cut_calls` | `Vec<ToolCallDelta>` | With a `Length` finish, the calls the output limit cut off, as far as they arrived (svir 0.1.7). Never to run |
-| `parts` | `Vec<Part>` | The text, reasoning, and calls in wire order, from the Messages API (svir 0.2); empty from Chat Completions. `request.assistant(done)` uses it |
+| `parts` | `Vec<Part>` | The text, reasoning, and calls in wire order, from the Messages API (svir 0.2) and the Responses API (svir 0.2.2); empty from Chat Completions. `request.assistant(done)` uses it |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
 
@@ -95,8 +95,9 @@ text is its refusal. Chat Completions sends it in `refusal` in place of
 and makes the finish `Refusal`, so a chat shows it with no code of its own
 and code that asked for JSON learns the text is not JSON. A refusal the
 content filter stopped is `ContentFilter`. Do not look for a `refusal` field
-on the completion: there is none. The Messages API's `refusal` stop reason is
-this finish too, with the text that streamed before it kept.
+on the completion: there is none. A Responses API refusal is this finish
+too, with the refusal as the text, and so is the Messages API's `refusal`
+stop reason, with the text that streamed before it kept.
 
 A `Length` finish can cut tool calls short: their arguments, their name, even
 their ID. svir 0.1.7 leaves `calls` empty then, and puts each call the
@@ -147,7 +148,7 @@ can be moved into a task or stored in a struct. It also implements
 ## Reasoning
 
 Servers carry reasoning in several ways, and svir reads all of them into
-`Reasoning { source, text, signature }`:
+`Reasoning { source, text, signature, id }`:
 
 | `ReasoningSource` | Where it was |
 |---|---|
@@ -156,10 +157,12 @@ Servers carry reasoning in several ways, and svir reads all of them into
 | `Think` | `<think>...</think>` inside the answer text |
 | `Thinking` | A Messages API thinking block, with its `signature` (svir 0.2) |
 | `RedactedThinking` | A redacted Messages API thinking block: no text, its encrypted data in `signature` (svir 0.2) |
+| `Encrypted` | A Responses API reasoning item: its text where the server returns one, its encrypted content in `signature`, its ID in `id` (svir 0.2.2) |
 
-`signature` is what the server needs back, unchanged: keep it, never show it.
-A thinking block's text may be empty when the server hides it; a redacted
-block emits no event.
+`signature` and `id` are what the server needs back, unchanged: keep them,
+never show them. A thinking block's text may be empty when the server hides
+it; a redacted block emits no event. A reasoning item of the hosted Responses
+API has no text either, since svir asks for no summary.
 
 Inline `<think>` tags are split out of the text by default, so reasoning is
 not shown as the answer even when a server has no reasoning parser.
@@ -172,8 +175,9 @@ streamed it as text before the marker arrives. The fix is on the server:
 vLLM's `--reasoning-parser`, llama.cpp's default `--reasoning-format`.
 
 `Completion::reasoning` has one entry per source, in order of first
-appearance, with the pieces joined, from Chat Completions, and one entry per
-block from the Messages API.
+appearance, with the pieces joined, from Chat Completions, one entry per
+reasoning item from the Responses API, and one entry per block from the
+Messages API.
 
 ## Usage and speed
 

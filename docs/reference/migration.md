@@ -18,6 +18,24 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.2
+
+### Compiles, answers differently {/* #022-compiles-answers-differently */}
+
+- **An attachment error reads differently.** `Display` is
+  `an attachment could not be sent`, then the case, such as
+  `the file could not be read`, and the cases a body stream finds are told
+  apart. Code that matched the old text can match `kind()` instead, and
+  [`error.part()`](../errors#which-attachment) says which attachment it was.
+  A message of your own put before `Display` can use `detail()`.
+- **A `Retry-After` date is waited for.** A `Retry-After` written as an HTTP
+  date was ignored; `error.retry_after()` reads it now, capped at 30 s like
+  the seconds, and the `Retry` layer waits that long instead of its own
+  backoff. Look at tests and loops that expect the shorter wait.
+- **A client with a backend of its own takes an `https://` URL** without
+  `tls-ring` or `tls-aws-lc`. `build()` refused it with `Config`. A build that
+  turned a TLS feature on only for that can turn it off.
+
 ## 0.2.1
 
 ### Compiles, answers differently {/* #021-compiles-answers-differently */}

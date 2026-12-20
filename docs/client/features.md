@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 title: Features and TLS
 description: Cargo features, what each one turns on, and choosing a rustls crypto provider.
 ---
@@ -12,14 +12,15 @@ it you build.
 | Feature | Turns on | Default |
 |---|---|---|
 | `client` | `Client`, `EventStream`, the hyper transport, attachments read from disk | Yes |
-| `tls-ring` | HTTPS through rustls with the ring provider and the webpki roots | No |
-| `tls-aws-lc` | HTTPS through rustls with the aws-lc-rs provider and the webpki roots | No |
+| `tls-ring` | HTTPS in the built-in transport, through rustls with the ring provider and the webpki roots | No |
+| `tls-aws-lc` | HTTPS in the built-in transport, through rustls with the aws-lc-rs provider and the webpki roots | No |
 | `schemars` | `Tools::add` and `Schema::of`, which derive a tool's input schema and an answer's schema from a type | No |
 | `tracing` | The [`Trace` layer](./layers#trace) | No |
+| `testing` | [`svir::testing`](./testing): a scripted model server for your tests, with `client` | No |
 
-Both wire APIs, Chat Completions and the Anthropic Messages API, are always in
-the crate: a wire API that needs nothing svir does not have already is not a
-feature.
+The three wire APIs, Chat Completions, the OpenAI Responses API, and the
+Anthropic Messages API, are always in the crate: a wire API that needs nothing
+svir does not have already is not a feature.
 
 Reading a project's `Cargo.toml` tells you what it can use:
 
@@ -29,6 +30,7 @@ Reading a project's `Cargo.toml` tells you what it can use:
 | `features = ["tls-ring"]` or `["tls-aws-lc"]` | The client over HTTP and HTTPS |
 | `features = ["schemars"]` | `Tools::add` and `Schema::of`; the crate also needs `schemars = "1"` for the derive |
 | `features = ["tracing"]` | The `Trace` layer |
+| `features = ["testing"]`, under `[dev-dependencies]` | `MockServer`, `Scripted`, `Reply`, and `Answer` in the tests |
 | `default-features = false` | Types and the codecs only: no `Client`, no `EventStream`, no layers, no attachments read from disk. See [The codec alone](../advanced/codec) |
 
 What else your crate needs, and when:
@@ -58,9 +60,10 @@ svir = { version = "0.2", features = ["tls-ring"] }
 ```
 
 Without either, an `https://` URL is a `Config` error at `build()`, and the
-error names both features. The built-in transport follows no redirects, uses no
-proxy, and trusts the default roots; for anything else, see
-[Custom HTTP backend](./custom-backend).
+error names both features. A [backend of your own](./custom-backend) brings its
+TLS, so a client with one takes an `https://` URL without either feature. The
+built-in transport follows no redirects, uses no proxy, and trusts the default
+roots; for anything else, see [Custom HTTP backend](./custom-backend).
 
 svir always passes its provider to rustls explicitly, so it works with either.
 The choice still matters to the rest of your build: rustls picks a

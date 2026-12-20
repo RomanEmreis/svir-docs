@@ -79,6 +79,25 @@ Its stop reasons map to the same finishes: `end_turn` and `stop_sequence` are
 `tool_use` is `ToolCalls`, and `refusal` is `Refusal`. Tool calls are held to
 the same rules as in Chat Completions.
 
+### The Responses API
+
+The Responses API adds event types often, most of them for its built-in
+tools, which svir does not send, so its decoder reads past an event type it
+does not know in both modes:
+
+| The Responses API sends | Strict | Lenient |
+|---|---|---|
+| An event type svir does not know, or a field added to a known event | Skipped | Skipped |
+| An output item type or a content part type svir does not know | `Unsupported` | Skipped |
+| A second `response.created`, or items before the first | `Protocol` | Tolerated |
+| A delta for an item that is not open, or of the wrong type for it, or an item out of order | `Protocol` | `Protocol` |
+| A reason to stop svir does not know | `Unsupported` | `Unsupported` |
+
+`response.completed` is `Stop`, or `ToolCalls` for an answer of calls, and a
+refusal is `Refusal`; `response.incomplete` is `Length` for
+`max_output_tokens` and `ContentFilter` for `content_filter`. Tool calls are
+held to the same rules as in Chat Completions.
+
 ### Which to choose
 
 - **Strict** for a server under your control, and to find out what a new
