@@ -119,11 +119,11 @@ A failure is a result too: `ToolResult::error(call_id, message)`, with
 for an unknown tool name and for invalid arguments. So return `Err` with a
 message worth reading, not a panic: the model reads it and can correct itself.
 
-Chat Completions has no field that marks a failed call, so the encoder sends
-`error: ` before the content: the model reads `error: no weather station in
-Atlantis`. The Messages API has one, `is_error`, and gets the content as it
-is. Do not write the prefix yourself; a failed result that already has it says
-it twice.
+Chat Completions and the Responses API have no field that marks a failed call,
+so the encoder sends `error: ` before the content: the model reads `error: no
+weather station in Atlantis`. The Messages API has one, `is_error`, and gets
+the content as it is. Do not write the prefix yourself; a failed result that
+already has it says it twice.
 
 Anything else is turned into one of these by the handler: serialize a struct
 with `serde_json::to_value`, or format it.
@@ -210,12 +210,12 @@ of the stream, never from a stream that was cut short.
 By default the model decides whether to call a tool. `Request::tool_choice`
 decides instead:
 
-| `ToolChoice` | The model | Chat Completions | Messages API |
-|---|---|---|---|
-| `Auto` | Decides. The default | Nothing | Nothing |
-| `None` | May not call a tool | `"none"`; nothing when the request offers no tools | `{"type": "none"}`; nothing without tools |
-| `Required` | Must call at least one of the tools offered | `"required"` | `{"type": "any"}` |
-| `ToolChoice::tool(name)` | Must call this tool, which the request offers | `{"type": "function", "function": {"name": ...}}` | `{"type": "tool", "name": ...}` |
+| `ToolChoice` | The model | Chat Completions | Responses API | Messages API |
+|---|---|---|---|---|
+| `Auto` | Decides. The default | Nothing | Nothing | Nothing |
+| `None` | May not call a tool | `"none"`; nothing when the request offers no tools | `"none"`; nothing without tools | `{"type": "none"}`; nothing without tools |
+| `Required` | Must call at least one of the tools offered | `"required"` | `"required"` | `{"type": "any"}` |
+| `ToolChoice::tool(name)` | Must call this tool, which the request offers | `{"type": "function", "function": {"name": ...}}` | `{"type": "function", "name": ...}` | `{"type": "tool", "name": ...}` |
 
 ```rust
 use serde_json::json;

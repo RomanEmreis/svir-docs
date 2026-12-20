@@ -36,7 +36,8 @@ routes to detail on demand.
 | `references/requests.md` | The system prompt, messages and parts, attachments, reasoning effort, structured output, conversations, storing and restoring |
 | `references/streaming.md` | Events, the completion and its finish reasons, reasoning, usage and speed, cancelling, strict and lenient, limits, failures |
 | `references/tools.md` | `Tool`, the `Tools` registry, schemas from types, the loop, streamed, requiring or forbidding a call, a `Toolbox` of one's own |
-| `references/client.md` | Base URL, API keys, extra headers, timeouts, listing models, layers, TLS providers, a custom HTTP backend, tests without a server |
+| `references/client.md` | Base URL, API keys, extra headers, timeouts, listing models, layers, TLS providers, a custom HTTP backend, tests with `svir::testing` |
+| `references/responses.md` | The Responses API: `Client::openai_responses(url)`, nothing stored on the server, encrypted reasoning sent back, function tools only, how it ends, its errors |
 | `references/anthropic.md` | The Messages API: `Client::anthropic()`, `max_tokens`, effort as adaptive thinking, thinking sent back, stop reasons, its errors |
 | `references/codec.md` | A proxy that relays the stream, `Encoder` and `Decoder` alone, a transport of one's own |
 | `references/errors.md` | Error kinds, and symptom to cause at runtime and at compile time |
@@ -96,15 +97,16 @@ python3 ci/check-snippets.py --docs-dir skill
 
 ## Version
 
-The skill tracks svir **0.2**: OpenAI-compatible Chat Completions and the
-Anthropic Messages API, streamed. The frontmatter records it, so an assistant
-can tell whether the skill matches the crate in front of it:
+The skill tracks svir **0.2**: OpenAI-compatible Chat Completions, the OpenAI
+Responses API, and the Anthropic Messages API, streamed. The frontmatter
+records it, so an assistant can tell whether the skill matches the crate in
+front of it:
 
 ```yaml
 metadata:
-  svir-version: "0.2.1"
+  svir-version: "0.2.2"
   msrv: "1.85"
-  wire-api: "OpenAI-compatible Chat Completions and Anthropic Messages, streaming"
+  wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
 ```
 
 Its `references/migration.md` tells the assistant what changed between

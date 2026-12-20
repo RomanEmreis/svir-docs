@@ -16,7 +16,7 @@ description: Симптом → причина, во время выполнен
 | Симптом | Обычная причина |
 |---|---|
 | `Config`: «plain HTTP to a host that is not loopback» | URL — `http://` на другую машину. Используйте `https://` или `.allow_http()` для доверенной сети |
-| `Config`: «an https URL needs the `tls-ring` or the `tls-aws-lc` feature» | В сборке по умолчанию нет TLS. Добавьте `features = ["tls-ring"]` или `["tls-aws-lc"]`; см. [Фичи и TLS](./client/features#tls-and-the-crypto-provider) |
+| `Config`: «an https URL needs the `tls-ring` or the `tls-aws-lc` feature» | У встроенного транспорта в сборке по умолчанию нет TLS. Добавьте `features = ["tls-ring"]` или `["tls-aws-lc"]`; см. [Фичи и TLS](./client/features#tls-and-the-crypto-provider). Собственному бэкенду не нужна ни одна |
 | `Config`: «the API key variable ... is not set» | `api_key_env` называет переменную, которой у процесса нет. svir не читает файл `.env` |
 | `Config`: «http() must be called before layers are added» | Поднимите `.http(backend)` выше `.layer(..)` и `.wrap(..)` |
 | `Config`: «a header name is not valid» | В имени, переданном в `.header(..)`, есть пробел или другой символ, недопустимый в имени заголовка |
@@ -48,10 +48,11 @@ description: Симптом → причина, во время выполнен
 | `Unsupported`: «a tool call is required, and the request offers no tools» | `ToolChoice::Required` в запросе без инструментов. Добавьте их через `.tool(..)` или `.tools(&toolbox)` |
 | `Unsupported`: «a call is required of a tool the request does not offer» | `ToolChoice::tool(name)` называет инструмент, которого в запросе нет: опечатка или инструмент не добавлен |
 | `Unsupported`, detail «HTTP 400», в запросе с выбором инструмента или форматом ответа | Сервер его не принимает, а svir никогда не отправляет запрос без него. LM Studio отвергает названный инструмент (используйте `Required` с этим единственным инструментом) и `ResponseFormat::Json` (используйте `Schema`). OpenAI отвергает `Json`, если в сообщениях нет слова «JSON»; OpenAI и Azure OpenAI отвергают строгую схему, объекты которой не перечисляют все свойства в `required` с `additionalProperties: false` |
+| `Attachment`: «the file could not be read» | Пути нет, или процесс не может его прочитать; `source()` скажет почему. В любой ошибке `Attachment` `error.part()` говорит, о каком вложении речь |
 | `Attachment`: «an image has no media type» | Расширение не из `png`, `jpg`, `jpeg`, `gif`, `webp`. Добавьте `.media_type(..)` |
 | `Attachment`: «a text file is not UTF-8» | `TextFile` — для текста. Изображение отправляйте как `Image`, остальное сначала конвертируйте |
-| `Attachment`: «a text file is not the escaped length it declares» | `TextFile::escaped_len` объявил длину, которой у файла быть не может, или которой нет у текста в памяти. Измерьте весь файл через `svir::body::escaped_len` |
-| `Attachment`: «an attachment changed after the body was built, or is not the length it declares» | В файл записали между измерением и отправкой, или объявленный `escaped_len` неверен |
+| `Attachment`: «a text file is not the escaped length it declares» | `TextFile::escaped_len` объявил длину, которой у файла нет, или файл изменился, сохранив размер. Измерьте весь файл через `svir::body::escaped_len` |
+| `Attachment`: «the file changed size after the body was built» или «the file changed after the body was built» | В файл записали между измерением и отправкой |
 
 ### Пока ответ стримится {/* #while-the-answer-streams */}
 
@@ -77,6 +78,7 @@ description: Симптом → причина, во время выполнен
 | `done.text` пуст, а `finish` — `Length` | Рассуждения израсходовали весь бюджет вывода. Поднимите `max_tokens` или уменьшите глубину |
 | `finish` — `Length`, `done.calls` пуст, а `done.cut_calls` нет | Лимит вывода оборвал модель, пока она писала вызовы инструментов. Поднимите `max_tokens`; обрезанные вызовы — для показа, не для выполнения |
 | `done.text` пуст, а `finish` — `ToolCalls` | Это не сбой: модель ждёт результатов инструментов |
+| Нет `Event::Reasoning` от хостингового Responses API, хотя модель рассуждает | svir не просит сводку рассуждений: новейшие модели отказывают в ней организации, которая не прошла верификацию. Рассуждения хранятся зашифрованными в `done.reasoning` и уходят обратно со следующим запросом |
 | `finish` — `ContentFilter`, хотя весь ответ уже пришёл | Асинхронный контент-фильтр Azure проверяет ответ после того, как тот отправлен, и заблокировал его часть. Уберите текст, который увидел пользователь |
 | `finish` — `Refusal` | Модель отказалась отвечать, и `done.text` — её отказ: покажите его. Когда просят формат, модели OpenAI отказываются, а не дают ответ, который не станут в него укладывать |
 | `parse` падает: «the answer is not whole: it finished with Length» | Лимит вывода обрезал ответ: поднимите `max_tokens`. При другой названной причине текст — тоже не тот ответ, о котором просили |
@@ -104,7 +106,8 @@ description: Симптом → причина, во время выполнен
 | The trait `JsonSchema` is not implemented | Ваш `schemars` не версии 1, поэтому его derive — другой трейт |
 | Cannot find `Trace` in `svir::layer` | Включите фичу `tracing` |
 | Cannot find `Client` in `svir` | `default-features = false` выключил фичу `client` |
-| `Layer`, `Next`, `Retry` или `Decoder` not found | Их нет в прелюдии: `svir::layer::..`, `svir::openai::chat::..`, `svir::anthropic::messages::..` |
+| `Layer`, `Next`, `Retry` или `Decoder` not found | Их нет в прелюдии: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| Cannot find `testing` in `svir` | Включите фичу `testing` в `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | Клиент с собственным бэкендом — это `Client<Backend>`; назовите тип или обобщите по `B: svir::http::Backend` |
 | A future is not `Send`, в реализации `Layer` или `Toolbox` | Что-то не `Send` (`Rc`, `std::sync::MutexGuard`) удерживается через `.await` |
 | Expected `ToolResult`, found `Result<..>` в `Toolbox::call` | `call` возвращает результат для модели, а не ошибку: превратите сбой в `ToolResult::error(&call.id, message)` |

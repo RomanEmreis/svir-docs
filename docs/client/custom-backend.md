@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 title: Custom HTTP backend
 description: Replacing the built-in hyper transport, for proxies, client certificates, or other roots.
 ---
@@ -11,7 +11,10 @@ default roots. For an HTTP proxy, client certificates, or other roots,
 implement `svir::http::Backend` over an HTTP client that has them.
 
 Everything above the seam still holds for your backend: the idle timeout,
-status mapping, compatibility handling, decoding, and layers.
+status mapping, compatibility handling, decoding, and layers. So does the
+check of the URL, but for TLS: your backend brings its own, so an `https://`
+URL needs neither `tls-ring` nor `tls-aws-lc`. Plain HTTP to a host that is
+not loopback still needs `.allow_http()`.
 
 ```rust
 use svir::http::{Backend, BoxBody, HttpRequest, HttpResponse};
@@ -71,5 +74,5 @@ A layer is tied to the backend it was added for, so `.http(..)` after a
 `.layer(..)` or `.wrap(..)` is a `Config` error at `build()`. Call `http`
 first.
 
-A scripted backend is also the way to test code that calls a model without a
-model; see [Testing without a server](./testing).
+`svir::testing::Scripted` is a backend too, which plays a scripted model
+server; see [Testing without a server](./testing).

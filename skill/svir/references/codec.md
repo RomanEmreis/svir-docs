@@ -1,8 +1,9 @@
 # The codec, and proxies
 
 `Encoder` and `Decoder` are what the client is built from, and they are
-public: one pair per wire API, `svir::openai::chat` and, from svir 0.2,
-`svir::anthropic::messages`, with the same calls. Use them to relay a model's
+public: one pair per wire API, `svir::openai::chat`, from svir 0.2
+`svir::anthropic::messages`, and from svir 0.2.2 `svir::openai::responses`,
+with the same calls. Use them to relay a model's
 stream through a proxy, or to run svir under an HTTP stack of your own. A
 proxy reads the stream with the decoder of the client's wire API.
 
@@ -173,8 +174,9 @@ that is not a stream.
 With `default-features = false` svir is the types and the codec. The
 transport then has to do what the client does:
 
-1. `POST {base}/v1/chat/completions`, or `{base}/v1/messages` with
-   `anthropic-version: 2026-10-21`, with `content-type: application/json`,
+1. `POST {base}/v1/chat/completions`, `{base}/v1/responses`, or
+   `{base}/v1/messages` with `anthropic-version: 2026-10-21`, with
+   `content-type: application/json`,
    `accept: text/event-stream`, the `Authorization` header if there is a key,
    and `Content-Length` from `body.len()`.
 2. Treat any status other than success as an error before decoding. svir's

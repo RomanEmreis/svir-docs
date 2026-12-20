@@ -7,8 +7,8 @@ description: Encoder и Decoder без клиента svir — для собст
 # Кодек сам по себе
 
 `Encoder` и `Decoder` — то, из чего собран клиент, и они публичные: по паре на
-каждый протокол, в `svir::openai::chat` и `svir::anthropic::messages`, с
-одинаковыми вызовами. С `default-features = false` svir — это только типы и
+каждый протокол, в `svir::openai::chat`, `svir::openai::responses` и
+`svir::anthropic::messages`, с одинаковыми вызовами. С `default-features = false` svir — это только типы и
 кодеки: ни клиента, ни hyper, ни Tokio.
 
 ```toml title="Cargo.toml"
@@ -115,8 +115,9 @@ fn encode(request: &Request) -> Result<(u64, bytes::Bytes), Error> {
 
 Без клиента транспорт должен делать то, что делает клиент:
 
-1. `POST {base}/v1/chat/completions` или `{base}/v1/messages` с
-   `anthropic-version: 2026-10-21`, с `content-type: application/json`,
+1. `POST {base}/v1/chat/completions`, `{base}/v1/responses` или
+   `{base}/v1/messages` с `anthropic-version: 2026-10-21`, с
+   `content-type: application/json`,
    `accept: text/event-stream`, заголовком `Authorization`, если есть ключ, и
    `Content-Length` из `body.len()`.
 2. Считать любой неуспешный статус ошибкой ещё до разбора. Соответствие

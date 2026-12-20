@@ -39,7 +39,8 @@ svir устроен не так, как LLM SDK, под которые напи�
 | `references/requests.md` | Системный промпт, сообщения и части, вложения, глубина рассуждений, структурированный вывод, диалоги, сохранение и восстановление |
 | `references/streaming.md` | События, итоговый ответ и причины завершения, рассуждения, расход токенов и скорость, отмена, строгий и мягкий режимы, лимиты, сбои |
 | `references/tools.md` | `Tool`, реестр `Tools`, схемы из типов, цикл, цикл с потоком, обязательный или запрещённый вызов, свой `Toolbox` |
-| `references/client.md` | Базовый URL, API-ключи, дополнительные заголовки, таймауты, список моделей, слои, провайдеры TLS, собственный HTTP-бэкенд, тесты без сервера |
+| `references/client.md` | Базовый URL, API-ключи, дополнительные заголовки, таймауты, список моделей, слои, провайдеры TLS, собственный HTTP-бэкенд, тесты с `svir::testing` |
+| `references/responses.md` | Responses API: `Client::openai_responses(url)`, ничего не хранится на сервере, зашифрованные рассуждения уходят обратно, только функции-инструменты, как заканчивается ответ, его ошибки |
 | `references/anthropic.md` | Messages API: `Client::anthropic()`, `max_tokens`, глубина как адаптивные рассуждения, возврат рассуждений, причины остановки, его ошибки |
 | `references/codec.md` | Прокси, ретранслирующий поток, `Encoder` и `Decoder` сами по себе, собственный транспорт |
 | `references/errors.md` | Виды ошибок и «симптом → причина» во время выполнения и при компиляции |
@@ -99,15 +100,15 @@ python3 ci/check-snippets.py --docs-dir skill
 
 ## Версия {/* #version */}
 
-Скилл соответствует svir **0.2**: OpenAI-совместимый Chat Completions и
-Anthropic Messages API, потоком. Это записано во frontmatter, чтобы ассистент
+Скилл соответствует svir **0.2**: OpenAI-совместимый Chat Completions,
+OpenAI Responses API и Anthropic Messages API, потоком. Это записано во frontmatter, чтобы ассистент
 мог понять, подходит ли скилл к крейту перед ним:
 
 ```yaml
 metadata:
-  svir-version: "0.2.1"
+  svir-version: "0.2.2"
   msrv: "1.85"
-  wire-api: "OpenAI-compatible Chat Completions and Anthropic Messages, streaming"
+  wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
 ```
 
 Его `references/migration.md` рассказывает ассистенту, что менялось между

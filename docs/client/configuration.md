@@ -6,11 +6,12 @@ description: The client builder, base URLs, API keys, extra headers, timeouts, l
 
 # Configuration
 
-`Client::openai(url)` and `Client::anthropic()` return a `ClientBuilder`. Every
-method takes `self` and returns it, and `build()` returns
-`Result<Client, Error>`: the URL, the key source, and the headers are checked
-there, not on the first request. The builder is the same for both wire APIs;
-what differs for the Messages API is on [Anthropic Messages](./anthropic).
+`Client::openai(url)`, `Client::openai_responses(url)`, and
+`Client::anthropic()` return a `ClientBuilder`. Every method takes `self` and
+returns it, and `build()` returns `Result<Client, Error>`: the URL, the key
+source, and the headers are checked there, not on the first request. The
+builder is the same for every wire API; what differs is on
+[OpenAI Responses](./responses) and [Anthropic Messages](./anthropic).
 
 ```rust
 use std::time::Duration;
@@ -56,18 +57,19 @@ Strictness and limits have a page of their own:
 ## The base URL
 
 Pass the server's base, with or without `/v1` and a trailing slash; svir
-appends `/v1/chat/completions` for Chat Completions, `/v1/messages` for the
-Messages API, and `/v1/models`. A path in front is kept:
-`http://host/openai/v1` calls `http://host/openai/v1/chat/completions`.
-`Client::anthropic()` starts at `https://api.anthropic.com`, and `base_url`
-points it at another server with a Messages endpoint.
+appends `/v1/chat/completions` for Chat Completions, `/v1/responses` for the
+Responses API, `/v1/messages` for the Messages API, and `/v1/models`. A path in
+front is kept: `http://host/openai/v1` calls
+`http://host/openai/v1/chat/completions`. `Client::anthropic()` starts at
+`https://api.anthropic.com`, and `base_url` points it at another server with a
+Messages endpoint.
 
 `build()` fails with `ErrorKind::Config` for:
 
 | The URL | Why |
 |---|---|
 | `http://` to a host that is not loopback | Keys and prompts would cross the network in the clear. Use `https://`, or `.allow_http()` for a trusted network |
-| `https://` without the `tls-ring` or the `tls-aws-lc` feature | Neither is on; see [Features and TLS](./features) |
+| `https://` without the `tls-ring` or the `tls-aws-lc` feature | Neither is on, and the built-in transport has no HTTPS without one; see [Features and TLS](./features). A [backend of your own](./custom-backend) brings its TLS and needs neither |
 | Credentials, a query, or a fragment in the URL | A key belongs in `api_key`, not in the URL |
 | No scheme (`127.0.0.1:1234`) | Write `http://127.0.0.1:1234` |
 
@@ -163,8 +165,8 @@ and check the ID.
 
 ## Compatibility handling
 
-This is Chat Completions only: the Messages API has no optional fields in this
-sense, so its client sends each request once.
+This is Chat Completions only: the Responses and Messages APIs have no
+optional fields in this sense, so their clients send each request once.
 
 Some servers reject optional fields, `reasoning_effort` and `stream_options`,
 with a `400` or `422`. The client then sends the request once more without

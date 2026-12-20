@@ -6,11 +6,12 @@ description: Билдер клиента, базовые URL, API-ключи, д
 
 # Настройка
 
-`Client::openai(url)` и `Client::anthropic()` возвращают `ClientBuilder`.
-Каждый метод принимает `self` и возвращает его, а `build()` возвращает
-`Result<Client, Error>`: URL, источник ключа и заголовки проверяются здесь, а
-не при первом запросе. Билдер для обоих протоколов один; чем отличается
-Messages API, — на странице [Anthropic Messages](./anthropic).
+`Client::openai(url)`, `Client::openai_responses(url)` и `Client::anthropic()`
+возвращают `ClientBuilder`. Каждый метод принимает `self` и возвращает его, а
+`build()` возвращает `Result<Client, Error>`: URL, источник ключа и заголовки
+проверяются здесь, а не при первом запросе. Билдер для всех протоколов один;
+чем они отличаются, — на страницах [OpenAI Responses](./responses) и
+[Anthropic Messages](./anthropic).
 
 ```rust
 use std::time::Duration;
@@ -56,8 +57,8 @@ URL и никогда — ключ или значение заголовка.
 ## Базовый URL {/* #the-base-url */}
 
 Передайте базу сервера — с `/v1` и завершающим слешем или без; svir сам
-добавит `/v1/chat/completions` для Chat Completions, `/v1/messages` для
-Messages API и `/v1/models`. Путь перед этим сохраняется:
+добавит `/v1/chat/completions` для Chat Completions, `/v1/responses` для
+Responses API, `/v1/messages` для Messages API и `/v1/models`. Путь перед этим сохраняется:
 `http://host/openai/v1` вызывает `http://host/openai/v1/chat/completions`.
 `Client::anthropic()` начинает с `https://api.anthropic.com`, а `base_url`
 направляет его на другой сервер с эндпоинтом Messages.
@@ -67,7 +68,7 @@ Messages API и `/v1/models`. Путь перед этим сохраняетс�
 | URL | Почему |
 |---|---|
 | `http://` к хосту, который не loopback | Ключи и промпты пошли бы по сети открытым текстом. Используйте `https://` или `.allow_http()` для доверенной сети |
-| `https://` без фичи `tls-ring` или `tls-aws-lc` | Ни одна не включена; см. [Фичи и TLS](./features) |
+| `https://` без фичи `tls-ring` или `tls-aws-lc` | Ни одна не включена, а без них у встроенного транспорта нет HTTPS; см. [Фичи и TLS](./features). [Собственный бэкенд](./custom-backend) приносит свой TLS, и ему не нужна ни одна |
 | Учётные данные, query или fragment в URL | Ключу место в `api_key`, а не в URL |
 | Нет схемы (`127.0.0.1:1234`) | Пишите `http://127.0.0.1:1234` |
 
@@ -164,8 +165,9 @@ async fn models(client: &Client) -> Result<Vec<String>, Error> {
 
 ## Обработка совместимости {/* #compatibility-handling */}
 
-Это касается только Chat Completions: у Messages API нет необязательных полей
-в этом смысле, и его клиент отправляет каждый запрос один раз.
+Это касается только Chat Completions: у Responses API и Messages API нет
+необязательных полей в этом смысле, и их клиенты отправляют каждый запрос один
+раз.
 
 Некоторые серверы отвергают необязательные поля `reasoning_effort` и
 `stream_options` с кодом `400` или `422`. Тогда клиент отправляет запрос ещё

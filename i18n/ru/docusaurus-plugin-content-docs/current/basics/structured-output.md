@@ -49,11 +49,11 @@ async fn river(client: &Client) -> Result<River, Box<dyn std::error::Error>> {
 
 ## Форматы {/* #the-formats */}
 
-| `response_format(..)` | Chat Completions | Messages API | Ответ |
-|---|---|---|---|
-| `ResponseFormat::Text` | Ничего | Ничего | Текст любой формы. По умолчанию |
-| `ResponseFormat::Json` | `{"type": "json_object"}` | `Unsupported`: без схемы раскладки нет | JSON-объект любой формы |
-| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `output_config.format: {"type": "json_schema", "schema": ...}` | JSON, соответствующий схеме |
+| `response_format(..)` | Chat Completions | Responses API | Messages API | Ответ |
+|---|---|---|---|---|
+| `ResponseFormat::Text` | Ничего | Ничего | Ничего | Текст любой формы. По умолчанию |
+| `ResponseFormat::Json` | `{"type": "json_object"}` | `text.format: {"type": "json_object"}` | `Unsupported`: без схемы раскладки нет | JSON-объект любой формы |
+| `Schema::new(name, schema)`, `Schema::of::<T>()` | `{"type": "json_schema", ...}` | `text.format: {"type": "json_schema", "name": ..., "schema": ...}` | `output_config.format: {"type": "json_schema", "schema": ...}` | JSON, соответствующий схеме |
 
 `response_format` принимает `Schema` как есть; `ResponseFormat::Schema(schema)`
 — то же самое. Формат `Text` не отправляется: это умолчание любого сервера.
@@ -81,8 +81,8 @@ fn weather(city: &str) -> Request {
 }
 ```
 
-- **Имя** Chat Completions требует обязательно: ASCII-буквы, цифры, `_` и `-`,
-  не длиннее 64 символов. `Schema::of` называет схему по имени типа. В
+- **Имя** Chat Completions и Responses API требуют обязательно: ASCII-буквы,
+  цифры, `_` и `-`, не длиннее 64 символов. `Schema::of` называет схему по имени типа. В
   Messages API для него нет поля, как и для `strict`: там ответ всегда
   держится схемы.
 - **`Schema::of::<T>()`** нужна фича svir `schemars` и `schemars = "1"` в
@@ -105,8 +105,8 @@ fn weather(city: &str) -> Request {
   `Option`: schemars не включает `Option` в `required`.
 - **Локальные серверы** (LM Studio, llama.cpp, vLLM, mlx-vlm) ограничивают
   сэмплирование схемой — строгой или нет — в Chat Completions. mlx-lm формат
-  ответа не читает вовсе, как и эндпоинт Messages у LM Studio: ответ приходит
-  свободным текстом, и `parse` падает.
+  ответа не читает вовсе, как и эндпоинты Responses и Messages у LM Studio:
+  ответ приходит свободным текстом, и `parse` падает.
 
 svir не переписывает выведенную схему под эти требования: переписанная, она
 перестала бы говорить то, что говорит тип.

@@ -7,8 +7,9 @@ description: Encoder and Decoder without the svir client, for a transport of you
 # The codec alone
 
 `Encoder` and `Decoder` are what the client is built from, and they are
-public: one pair for each wire API, in `svir::openai::chat` and
-`svir::anthropic::messages`, with the same calls. With
+public: one pair for each wire API, in `svir::openai::chat`,
+`svir::openai::responses`, and `svir::anthropic::messages`, with the same
+calls. With
 `default-features = false`, svir is only the types and the codecs: no client,
 no hyper, no Tokio.
 
@@ -115,8 +116,9 @@ is not a stream.
 
 Without the client, the transport has to do what the client does:
 
-1. `POST {base}/v1/chat/completions`, or `{base}/v1/messages` with
-   `anthropic-version: 2026-10-21`, with `content-type: application/json`,
+1. `POST {base}/v1/chat/completions`, `{base}/v1/responses`, or
+   `{base}/v1/messages` with `anthropic-version: 2026-10-21`, with
+   `content-type: application/json`,
    `accept: text/event-stream`, the `Authorization` header if there is a key,
    and `Content-Length` from `body.len()`.
 2. Treat any status other than success as an error before decoding. svir's

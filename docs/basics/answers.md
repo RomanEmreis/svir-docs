@@ -77,10 +77,10 @@ can be moved into a task or kept in a struct. It also implements
 |---|---|---|
 | `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, or `Refusal` |
 | `text` | `String` | The answer, exactly as sent |
-| `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per thinking block from the Messages API |
+| `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per reasoning item from the Responses API, one per thinking block from the Messages API |
 | `calls` | `Vec<ToolCall>` | Complete tool calls, in order. Empty with a `Length` finish |
 | `cut_calls` | `Vec<ToolCallDelta>` | With a `Length` finish, the calls the output limit cut off, as far as they arrived. Never to run |
-| `parts` | `Vec<Part>` | The text, reasoning, and calls in the order they arrived, from the Messages API; empty from Chat Completions, whose order is always reasoning, text, calls |
+| `parts` | `Vec<Part>` | The text, reasoning, and calls in the order they arrived, from the Responses and Messages APIs; empty from Chat Completions, whose order is always reasoning, text, calls |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
 
@@ -130,9 +130,10 @@ the answer; svir streams it as `Event::Text` like any answer, so a chat shows
 it with no code of its own. OpenAI's models refuse above all when asked for an
 answer in a format they will not give; see
 [Structured output](./structured-output#refusals). A refusal the content
-filter stopped is `ContentFilter`. The Messages API ends a declined answer with
-a stop reason of its own, `refusal`, which is this finish too, with the text
-that streamed before it kept.
+filter stopped is `ContentFilter`. The Responses API sends a refusal as a part
+of its own, which is this finish too, with the refusal as the text. The
+Messages API ends a declined answer with a stop reason of its own, `refusal`,
+which is this finish too, with the text that streamed before it kept.
 
 An answer asked for as JSON is read into a type with `done.parse::<T>()`,
 which parses only an answer that finished with `Stop`; see
@@ -144,7 +145,7 @@ starts the answer with blank lines: trim for display, store as is.
 ## Reasoning
 
 Servers carry reasoning in several ways, and svir reads all of them into
-`Reasoning { source, text, signature }`:
+`Reasoning { source, text, signature, id }`:
 
 | `ReasoningSource` | Where it was |
 |---|---|
@@ -153,10 +154,13 @@ Servers carry reasoning in several ways, and svir reads all of them into
 | `Think` | `<think>...</think>` inside the answer text |
 | `Thinking` | A thinking block of the Messages API, with its `signature` |
 | `RedactedThinking` | A redacted thinking block of the Messages API: no text, and its encrypted data in `signature` |
+| `Encrypted` | A reasoning item of the Responses API: its text where the server returns one, its encrypted content in `signature`, and its ID in `id` |
 
-`signature` is what the server needs back with the reasoning, unchanged. It is
-opaque: keep it, never show it. A thinking block's text may be empty, when the
-server hides it; a redacted block shows nothing and emits no event.
+`signature` and `id` are what the server needs back with the reasoning,
+unchanged. They are opaque: keep them, never show them. A thinking block's
+text may be empty, when the server hides it; a redacted block shows nothing
+and emits no event. A reasoning item of the hosted Responses API has no text
+either, since svir asks for no summary.
 
 Inline `<think>` tags are split out of the text by default, so reasoning is not
 shown as the answer even when the server has no reasoning parser. A tag cut in
@@ -170,9 +174,10 @@ arrives, the reasoning has streamed as text. Turn the server's parser on:
 vLLM's `--reasoning-parser`, or llama.cpp's default `--reasoning-format`.
 
 From Chat Completions, `Completion::reasoning` has one entry per source, in
-order of first appearance, with the pieces joined; from the Messages API, one
-entry per block. Reasoning goes to the user as reasoning, never as the answer.
-How it goes back to the server is on [Conversations](./conversations).
+order of first appearance, with the pieces joined; from the Responses API, one
+entry per reasoning item; from the Messages API, one entry per block. Reasoning
+goes to the user as reasoning, never as the answer. How it goes back to the
+server is on [Conversations](./conversations).
 
 ## Usage and speed
 

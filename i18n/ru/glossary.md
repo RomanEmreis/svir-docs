@@ -26,6 +26,8 @@
 | adaptive thinking | адаптивные рассуждения | Рассуждения, глубину которых модель выбирает сама в пределах `Effort` |
 | signature | подпись | Подпись блока рассуждений; `Reasoning::signature` |
 | redacted thinking | скрытые рассуждения | Блок рассуждений без текста; `ReasoningSource::RedactedThinking` |
+| reasoning item | элемент рассуждений | Рассуждения в Responses API; `ReasoningSource::Encrypted` |
+| encrypted content | зашифрованное содержимое | Рассуждения элемента, которые может прочесть только API; хранятся в `Reasoning::signature` |
 | stop reason | причина остановки | Поле `stop_reason` Messages API; svir переводит её в `FinishReason` |
 | reasoning parser | парсер рассуждений | Часть сервера, которая отделяет рассуждения от ответа (`--reasoning-parser` у vLLM) |
 | chat template | шаблон чата | Шаблон модели, который собирает промпт из сообщений |
@@ -74,6 +76,10 @@
 | drop | drop | Освобождение значения в Rust; не переводится |
 | skill | скилл | Agent Skill |
 | Messages API | Messages API | Не переводится; Anthropic Messages API |
+| Responses API | Responses API | Не переводится; OpenAI Responses API |
+| item | элемент | Единица входа и вывода Responses API: сообщение, рассуждения, вызов инструмента |
+| script | сценарий | То, что сервер в `svir::testing` делает с каждым запросом; `Reply` |
+| scripted model server | сервер модели по сценарию | `MockServer`, `Scripted` |
 | gateway | шлюз | Прокси перед API с собственной авторизацией |
 | migration | миграция | Страница о том, что менять при обновлении |
 | crate | крейт | |
