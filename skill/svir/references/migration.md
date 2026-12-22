@@ -1,7 +1,7 @@
 # Migration
 
 What changes between svir releases: for a project locked on an older one, and
-for an upgrade. The rest of this skill describes svir 0.2.2.
+for an upgrade. The rest of this skill describes svir 0.2.3.
 
 ## Contents
 
@@ -17,6 +17,7 @@ after it:
 
 | Locked on | What it lacks, or does differently |
 |---|---|
+| 0.2.2 | No `request_id` on `Error`, `Completion`, `EventStream`, or `RawStream`, no `Retry::jitter`, no `Error::with_retryable`. `x-should-retry` and `retry-after-ms` are ignored, a 409 is `Unsupported`, and `Retry` waits exactly its backoff |
 | 0.2.1 | No Responses API (`Client::openai_responses`, `svir::openai::responses`), no `ReasoningSource::Encrypted` or `Reasoning::id`, no `svir::testing` (test with a `Backend` of one's own), no `error.part()`. A `Retry-After` written as an HTTP date is ignored. A client with a custom backend still needs a TLS feature for an `https://` URL |
 | 0.2.0 | `Tools::add` with an argument type that has no fields derives a schema without `properties`, which LM Studio refuses with 400: describe such a tool with `add_tool(Tool::new(..), ..)` |
 | 0.1.x | No Messages API (`Client::anthropic`, `svir::anthropic`), no `Reasoning::signature`, no `Completion::parts`, no `image_tokens`, no `ClientBuilder::base_url`. TLS is the `tls` feature, on by default; `tls-ring` does not exist. An image counts as all its bytes in `context_tokens`. A 529 is `Unsupported` |
@@ -45,6 +46,13 @@ Each 0.2 release is drop-in for code, with these changes in behavior:
   at 30 s, and the `Retry` layer waits that long instead of its own backoff.
   A client with a custom backend takes an `https://` URL without a TLS
   feature.
+- **0.2.3**: `error.is_retryable()` and `Retry::transient` follow the server's
+  `x-should-retry`; `error.kind().is_retryable()` does not know of it, so a
+  loop asks the error, and does not match `RateLimited` to retry. HTTP 409 is
+  `Transport`, retryable, where it was `Unsupported`. `Retry` waits its
+  backoff less up to a quarter: a test that pins the waits needs
+  `.jitter(false)`. `retry-after-ms` is read before `Retry-After`. An error's
+  `Display` ends with `(request ..)` when the response had an ID.
 
 ## Upgrading to 0.2
 

@@ -35,8 +35,9 @@ them as trait objects, so its type stays `Client` whatever they are.
 | Layer | Behavior |
 |---|---|
 | `Retry::connect(n)` | Retries a call whose request never reached the server: a refused or timed-out connection. Always safe |
-| `Retry::transient(n)` | Also retries timeouts, rate limits, and server errors that came before the answer started |
-| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set. It doubles each time, up to 30 s. A `Retry-After` from the server wins, in seconds or as an HTTP date |
+| `Retry::transient(n)` | Also retries what [`error.is_retryable()`](../errors#kinds) says may pass, before the answer started: timeouts, rate limits, server errors, and whatever the server marks with `x-should-retry` |
+| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set. It doubles each time, up to 30 s, less a random share of up to a quarter. A wait the server asks for wins, and is kept as it is |
+| `.jitter(false)` on either | Waits exactly the backoff, without the random share |
 | `Timeout::first_token(d)` | Nothing of the answer (text, reasoning, a piece of a tool call) within `d` of the call |
 | `Timeout::idle(d)` | The server silent for `d` |
 | `Timeout::total(d)` | The answer not complete within `d` of the call |
@@ -52,6 +53,11 @@ them as trait objects, so its type stays `Client` whatever they are.
   for a model call, which changes nothing on the server, but it costs tokens.
 - Put `Retry` outside `Timeout` (add it first) so that each attempt gets its
   own deadline.
+- **The random share keeps clients apart.** Many of them turned away by one
+  rate limit would otherwise come back at the same moment. Turn it off with
+  `.jitter(false)` only where the exact wait matters, as in a test.
+- `x-should-retry: true` does not widen `Retry::connect`: a request the server
+  answered did reach it.
 
 ### Timeout
 
@@ -67,10 +73,11 @@ With the `tracing` feature, `Trace` reports each call through the
 | Level | Event | Fields |
 |---|---|---|
 | `debug` | `request` | `model`, `messages` |
-| `debug` | `response started` | `model`, `elapsed_ms` |
-| `info` | `answer complete` | `model`, `finish`, `input_tokens`, `output_tokens`, `elapsed_ms` |
-| `warn` | `request failed`, `answer failed` | `model`, `kind`, `elapsed_ms` |
+| `debug` | `response started` | `model`, `request_id`, `elapsed_ms` |
+| `info` | `answer complete` | `model`, `finish`, `request_id`, `input_tokens`, `output_tokens`, `elapsed_ms` |
+| `warn` | `request failed`, `answer failed` | `model`, `kind`, `request_id`, `elapsed_ms` |
 
+`request_id` is there when the server [sent one](../errors#the-request-id).
 It never records text, reasoning, tool arguments, or the server's messages, so
 it is safe to leave on in production.
 

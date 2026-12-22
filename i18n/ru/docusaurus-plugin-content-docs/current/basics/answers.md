@@ -83,6 +83,7 @@ async fn show(client: &Client, request: &Request) -> Result<Completion, Error> {
 | `parts` | `Vec<Part>` | Текст, рассуждения и вызовы в том порядке, в каком пришли, из Responses API и Messages API; из Chat Completions пусто: там порядок всегда — рассуждения, текст, вызовы |
 | `usage` | `Option<Usage>` | Расход токенов, если сервер его сообщил |
 | `timing` | `Option<Timing>` | Когда пришли первый и последний видимые токены |
+| `request_id` | `Option<String>` | [ID ответа](../errors#the-request-id) у провайдера, если он его прислал |
 
 Действуйте по `finish`:
 

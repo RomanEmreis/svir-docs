@@ -53,6 +53,9 @@ fn client() -> Result<Client<Mine>, Error> {
 - `request.body` is `Some(HttpBody { length, stream })`. Send it with
   `Content-Length: length`, not chunked: not every model server accepts a
   chunked request. `stream` yields `Result<Bytes, Error>`.
+- Return every response header, its name in lowercase. svir reads the content
+  type, the wait before a retry, `x-should-retry`, and the
+  [request ID](../errors#the-request-id) from them.
 - The response body is any `Stream<Item = Result<Bytes, Error>>` that is
   `Send + Unpin + 'static`. `BoxBody` is the boxed form; a backend that can
   name its stream type avoids the box.

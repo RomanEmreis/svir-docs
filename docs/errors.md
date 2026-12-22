@@ -12,23 +12,26 @@ Match on the kind, never on the text.
 | Accessor | Gives |
 |---|---|
 | `kind()` | An `ErrorKind`: what went wrong, in terms code can act on |
-| `is_retryable()` | Whether the same request can succeed later |
-| `retry_after()` | How long the server asked to wait, if it said, in seconds or as an HTTP date (capped at 30 s) |
+| `is_retryable()` | Whether the same request can succeed later: what the server said with `x-should-retry`, or else what the kind says |
+| `retry_after()` | How long the server asked to wait, if it said, with `retry-after-ms` or `Retry-After`, in seconds or as an HTTP date (capped at 30 s) |
 | `is_unsent()` | The request never reached the server: the connection could not be made |
 | `status()` | The HTTP status of a response that was not a success; `None` for any other failure |
+| `request_id()` | The provider's ID of the response; see [the request ID](#the-request-id) |
 | `detail()` | A short description written by svir |
 | `server_message()` | The server's own words, if it sent any |
 | `part()` | Which attachment an `Attachment` error is about; see [which attachment](#which-attachment) |
 | `source()` | The underlying error, through `std::error::Error` |
 
-`Display` is the kind's description and the detail. It never contains the API
-key, the request URL, headers, or the server's message, so it is safe to log.
+`Display` is the kind's description, the detail, and the request ID when there
+is one: `could not reach the model server: HTTP 500 (request req_123)`. It
+never contains the API key, the request URL, the value of any other header, or
+the server's message, so it is safe to log.
 
 ## Kinds
 
 | Kind | Retryable | Raised for | What to do |
 |---|---|---|---|
-| `Transport` | yes | The server could not be reached; HTTP 500, 502, 503, 529 | Check that the server runs; retry with backoff |
+| `Transport` | yes | The server could not be reached; HTTP 409, 500, 502, 503, 529 | Check that the server runs; retry with backoff |
 | `Timeout` | yes | A connect, idle, or layer deadline passed; HTTP 408, 504 | Retry, or raise the deadline for a slow local model |
 | `RateLimited` | yes | HTTP 429 | Wait `retry_after()` if present, then retry |
 | `TruncatedStream` | yes | The stream ended before the answer was complete | Send the request again if the partial answer can be discarded |
@@ -49,6 +52,10 @@ prompt is recognized by the error's code alone, `content_filter`, as Azure
 OpenAI sends it with a `400`. An answer the filter stops is not an error but
 [`FinishReason::ContentFilter`](./basics/answers#the-completion), and neither
 is a refusal to answer: that is `FinishReason::Refusal`.
+
+The "Retryable" column is the kind's own answer. A server can say otherwise for
+one response, with `x-should-retry: true` or `false`: `error.is_retryable()`
+follows it, and the kind stays what the status says.
 
 ## Handling them
 
@@ -72,10 +79,10 @@ async fn ask(client: &Client, request: &Request) -> Next {
 
     match error.kind() {
         ErrorKind::ContextOverflow => Next::Shorten,
-        ErrorKind::RateLimited => {
-            Next::RetryAfter(error.retry_after().unwrap_or(Duration::from_secs(5)))
+        // Ask the error, not the kind: the server may have said not to retry.
+        _ if error.is_retryable() => {
+            Next::RetryAfter(error.retry_after().unwrap_or(Duration::from_secs(1)))
         }
-        _ if error.is_retryable() => Next::RetryAfter(Duration::from_secs(1)),
         // `Display` is safe to log and to show.
         _ => Next::GiveUp(error.to_string()),
     }
@@ -110,6 +117,38 @@ fn describe(error: &Error) -> String {
     }
 }
 ```
+
+## The request ID
+
+The hosted APIs give every response an ID, and their support asks for it when
+something went wrong. svir reads it from the `request-id` header, as the
+Messages API names it, or `x-request-id`, as the OpenAI APIs do:
+
+| Where | What |
+|---|---|
+| `error.request_id()` | On every error after a response arrived, one inside the stream included |
+| `done.request_id` | On the [completion](./basics/answers#the-completion), and in its serde form |
+| `stream.request_id()` | On `EventStream` and `RawStream`, before the first event |
+
+```rust
+use svir::prelude::*;
+
+async fn ask(client: &Client, request: &Request) -> Result<Completion, Error> {
+    let stream = client.stream(request).await?;
+    eprintln!("request {}", stream.request_id().unwrap_or("without an ID"));
+
+    // The completion, or the error, carries the same ID.
+    stream.completion().await
+}
+```
+
+It is `None` for a failure before any response, and from a server that sends
+neither header. vLLM sends one only when started with
+`--enable-request-id-headers`. An ID that is longer than 256 bytes, or is not
+visible ASCII, is not kept.
+
+A message made from an answer does not hold the ID: to trace a stored
+conversation later, store the completion, or the ID next to the message.
 
 ## The server's own message
 
@@ -154,3 +193,5 @@ fn gave_up() -> Error {
     Error::new(ErrorKind::Unsupported).with_detail("the model kept calling tools")
 }
 ```
+
+`.with_retryable(bool)` sets what `is_retryable()` answers, over the kind.

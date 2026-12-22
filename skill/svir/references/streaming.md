@@ -55,6 +55,7 @@ After `Completed`, or after an `Err`, `next()` returns `None`. `Event` is
 | `parts` | `Vec<Part>` | The text, reasoning, and calls in wire order, from the Messages API (svir 0.2) and the Responses API (svir 0.2.2); empty from Chat Completions. `request.assistant(done)` uses it |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
+| `request_id` | `Option<String>` | The provider's ID of the response, when it sent one (svir 0.2.3); see `errors.md` |
 
 Act on `finish`:
 

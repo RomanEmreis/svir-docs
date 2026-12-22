@@ -83,6 +83,7 @@ can be moved into a task or kept in a struct. It also implements
 | `parts` | `Vec<Part>` | The text, reasoning, and calls in the order they arrived, from the Responses and Messages APIs; empty from Chat Completions, whose order is always reasoning, text, calls |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
+| `request_id` | `Option<String>` | The provider's [ID of the response](../errors#the-request-id), when it sent one |
 
 Act on `finish`:
 

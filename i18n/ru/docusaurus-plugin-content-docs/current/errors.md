@@ -13,23 +13,26 @@ description: Один тип ошибки, вид, по которому мож�
 | Метод | Что даёт |
 |---|---|
 | `kind()` | `ErrorKind`: что пошло не так — в терминах, по которым код может действовать |
-| `is_retryable()` | Может ли тот же запрос успешно выполниться позже |
-| `retry_after()` | Сколько сервер попросил подождать, если сказал, в секундах или в виде HTTP-даты (не больше 30 с) |
+| `is_retryable()` | Может ли тот же запрос успешно выполниться позже: что сказал сервер в `x-should-retry`, а иначе — что говорит вид |
+| `retry_after()` | Сколько сервер попросил подождать, если сказал, в `retry-after-ms` или `Retry-After`, в секундах или в виде HTTP-даты (не больше 30 с) |
 | `is_unsent()` | Запрос так и не дошёл до сервера: соединение не удалось установить |
 | `status()` | HTTP-статус неуспешного ответа; `None` для любого другого сбоя |
+| `request_id()` | ID ответа у провайдера; см. [ID запроса](#the-request-id) |
 | `detail()` | Короткое описание, написанное svir |
 | `server_message()` | Собственные слова сервера, если он что-то прислал |
 | `part()` | О каком вложении ошибка `Attachment`; см. [какое вложение](#which-attachment) |
 | `source()` | Исходная ошибка, через `std::error::Error` |
 
-`Display` — это описание вида и detail. В нём никогда нет API-ключа, URL
-запроса, заголовков или сообщения сервера, поэтому его безопасно логировать.
+`Display` — это описание вида, detail и ID запроса, если он есть:
+`could not reach the model server: HTTP 500 (request req_123)`. В нём никогда
+нет API-ключа, URL запроса, значений других заголовков или сообщения сервера,
+поэтому его безопасно логировать.
 
 ## Виды {/* #kinds */}
 
 | Вид | Повторяемо | Когда возникает | Что делать |
 |---|---|---|---|
-| `Transport` | да | Сервер недоступен; HTTP 500, 502, 503, 529 | Проверить, что сервер запущен; повторить с паузой |
+| `Transport` | да | Сервер недоступен; HTTP 409, 500, 502, 503, 529 | Проверить, что сервер запущен; повторить с паузой |
 | `Timeout` | да | Прошёл дедлайн подключения, простоя или слоя; HTTP 408, 504 | Повторить или увеличить дедлайн для медленной локальной модели |
 | `RateLimited` | да | HTTP 429 | Подождать `retry_after()`, если он есть, и повторить |
 | `TruncatedStream` | да | Поток закончился до конца ответа | Отправить запрос снова, если частичный ответ можно выбросить |
@@ -51,6 +54,11 @@ description: Один тип ошибки, вид, по которому мож�
 остановленный фильтром, — не ошибка, а
 [`FinishReason::ContentFilter`](./basics/answers#the-completion), и отказ
 отвечать — тоже не ошибка, а `FinishReason::Refusal`.
+
+Столбец «Повторяемо» — это ответ самого вида. Сервер может сказать иначе для
+одного ответа, прислав `x-should-retry: true` или `false`:
+`error.is_retryable()` следует ему, а вид остаётся таким, каким его определяет
+статус.
 
 ## Обработка {/* #handling-them */}
 
@@ -74,10 +82,10 @@ async fn ask(client: &Client, request: &Request) -> Next {
 
     match error.kind() {
         ErrorKind::ContextOverflow => Next::Shorten,
-        ErrorKind::RateLimited => {
-            Next::RetryAfter(error.retry_after().unwrap_or(Duration::from_secs(5)))
+        // Ask the error, not the kind: the server may have said not to retry.
+        _ if error.is_retryable() => {
+            Next::RetryAfter(error.retry_after().unwrap_or(Duration::from_secs(1)))
         }
-        _ if error.is_retryable() => Next::RetryAfter(Duration::from_secs(1)),
         // `Display` is safe to log and to show.
         _ => Next::GiveUp(error.to_string()),
     }
@@ -114,6 +122,38 @@ fn describe(error: &Error) -> String {
     }
 }
 ```
+
+## ID запроса {/* #the-request-id */}
+
+Облачные API дают каждому ответу ID, и их поддержка спрашивает его, когда
+что-то пошло не так. svir читает его из заголовка `request-id`, как его
+называет Messages API, или `x-request-id`, как его называют API OpenAI:
+
+| Где | Что |
+|---|---|
+| `error.request_id()` | У каждой ошибки после того, как пришёл ответ, включая ошибку внутри потока |
+| `done.request_id` | В [итоговом ответе](./basics/answers#the-completion) и в его serde-форме |
+| `stream.request_id()` | У `EventStream` и `RawStream`, до первого события |
+
+```rust
+use svir::prelude::*;
+
+async fn ask(client: &Client, request: &Request) -> Result<Completion, Error> {
+    let stream = client.stream(request).await?;
+    eprintln!("request {}", stream.request_id().unwrap_or("without an ID"));
+
+    // The completion, or the error, carries the same ID.
+    stream.completion().await
+}
+```
+
+Он равен `None` для сбоя до какого-либо ответа и для сервера, который не
+присылает ни одного из этих заголовков. vLLM присылает его, только если
+запущен с `--enable-request-id-headers`. ID длиннее 256 байт или не из видимых
+символов ASCII не сохраняется.
+
+Сообщение, созданное из ответа, ID не хранит: чтобы позже проследить
+сохранённый диалог, сохраняйте итоговый ответ или ID рядом с сообщением.
 
 ## Собственное сообщение сервера {/* #the-servers-own-message */}
 
@@ -160,3 +200,5 @@ fn gave_up() -> Error {
     Error::new(ErrorKind::Unsupported).with_detail("the model kept calling tools")
 }
 ```
+
+`.with_retryable(bool)` задаёт, что ответит `is_retryable()`, поверх вида.
