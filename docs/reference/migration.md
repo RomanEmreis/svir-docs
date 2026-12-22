@@ -18,6 +18,25 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.3
+
+### Compiles, answers differently {/* #023-compiles-answers-differently */}
+
+- **The server can overrule the kind on retrying.** `error.is_retryable()`
+  follows an `x-should-retry` header, and so does `Retry::transient`.
+  `error.kind().is_retryable()` does not know of it: a loop that asks the kind,
+  or matches `RateLimited` to retry, should ask
+  [the error](../errors#handling-them).
+- **HTTP 409 is `ErrorKind::Transport`**, retryable. It was `Unsupported`. Code
+  that treated a 409 as final retries it now, and so does `Retry::transient`.
+- **`Retry` waits a little less than its backoff**, by a random share of up to a
+  quarter, and reads `retry-after-ms`, so a wait the server asked for can be
+  shorter than a second. A test that pins the waits needs
+  [`.jitter(false)`](../client/layers#retry).
+- **`Display` of an error can end with a request ID**, as in
+  `HTTP 500 (request req_123)`. Code that compares the text can match `kind()`
+  and `status()` instead.
+
 ## 0.2.2
 
 ### Compiles, answers differently {/* #022-compiles-answers-differently */}

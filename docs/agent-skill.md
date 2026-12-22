@@ -104,7 +104,7 @@ front of it:
 
 ```yaml
 metadata:
-  svir-version: "0.2.2"
+  svir-version: "0.2.3"
   msrv: "1.85"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
 ```

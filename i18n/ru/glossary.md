@@ -57,6 +57,8 @@
 | middleware | middleware | Не переводится |
 | retry | повтор | `Retry` |
 | backoff | пауза перед повтором (backoff) | |
+| jitter | случайная доля | На сколько `Retry` укорачивает свою паузу; `Retry::jitter` |
+| request ID | ID запроса | ID, который провайдер даёт ответу; `Error::request_id`, `Completion::request_id` |
 | timeout | таймаут | |
 | idle timeout | таймаут простоя | |
 | strict / lenient | строгий / мягкий режим | `Mode::Strict`, `Mode::Lenient` |

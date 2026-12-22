@@ -47,8 +47,8 @@ answer last.
   than that is stuck in a loop of its own.
 - **`Retry::transient(3)`** tries a call up to three more times when it failed
   before the answer began: a connection refused, a rate limit, a server error,
-  an overloaded API. It waits a second, then two, then four, or as long as the
-  server asked. Once the answer has begun, nothing is retried: the text would
+  an overloaded API. It waits about a second, then two, then four, or as long as
+  the server asked. Once the answer has begun, nothing is retried: the text would
   arrive twice.
 - **The meter** is innermost, so it sees each attempt that got an answer.
 

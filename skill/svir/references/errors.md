@@ -7,6 +7,7 @@ One error type, a kind to act on, and what each symptom usually means.
 - [The error](#the-error)
 - [Kinds](#kinds)
 - [Handling them](#handling-them)
+- [The request ID](#the-request-id)
 - [The server's own message](#the-servers-own-message)
 - [Symptom to cause: at runtime](#symptom-to-cause-at-runtime)
 - [Symptom to cause: at compile time](#symptom-to-cause-at-compile-time)
@@ -18,17 +19,19 @@ Every fallible call returns `svir::Error`.
 | Accessor | Gives |
 |---|---|
 | `kind()` | An `ErrorKind`: what went wrong, in terms code can act on |
-| `is_retryable()` | Whether the same request can succeed later |
-| `retry_after()` | How long the server asked to wait, if it said, in seconds or as an HTTP date (capped at 30 s; a date is read from svir 0.2.2 on) |
+| `is_retryable()` | Whether the same request can succeed later: the server's `x-should-retry` (svir 0.2.3), or else what the kind says |
+| `retry_after()` | How long the server asked to wait, if it said, with `retry-after-ms` (svir 0.2.3) or `Retry-After`, in seconds or as an HTTP date (svir 0.2.2); capped at 30 s |
 | `is_unsent()` | The request never reached the server: the connection could not be made |
 | `status()` | The HTTP status of a response that was not a success; `None` for any other failure |
+| `request_id()` | The provider's ID of the response (svir 0.2.3); see [the request ID](#the-request-id) |
 | `detail()` | A short description written by svir |
 | `server_message()` | The server's own words, if it sent any |
 | `part()` | For an `Attachment` error, which attachment: `(message, part)`, the index into `request.messages` and into that message's `parts` (svir 0.2.2) |
 | `source()` | The underlying error, through `std::error::Error` |
 
-`Display` is the kind's description and the detail. It never contains the
-API key, the request URL, headers, or the server's message. An `Attachment`
+`Display` is the kind's description, the detail, and `(request req_123)` when
+there is a request ID. It never contains the API key, the request URL, the
+value of any other header, or the server's message. An `Attachment`
 error carries no path or file name either: name the file to the person from
 `part()`, as `format!("{error} (message {message}, part {part})")` does.
 
@@ -36,7 +39,7 @@ error carries no path or file name either: name the file to the person from
 
 | Kind | Retryable | Raised for | What to do |
 |---|---|---|---|
-| `Transport` | yes | The server could not be reached; HTTP 500, 502, 503, and 529 (svir 0.2) | Check that the server runs; retry with backoff |
+| `Transport` | yes | The server could not be reached; HTTP 409 (svir 0.2.3), 500, 502, 503, and 529 (svir 0.2) | Check that the server runs; retry with backoff |
 | `Timeout` | yes | A connect, idle, or layer deadline passed; HTTP 408, 504 | Retry, or raise the deadline for a slow local model |
 | `RateLimited` | yes | HTTP 429 | Wait `retry_after()` if present, then retry |
 | `TruncatedStream` | yes | The stream ended before the answer was complete | Send the request again if the partial answer can be discarded |
@@ -76,10 +79,10 @@ async fn ask(client: &Client, request: &Request) -> Next {
 
     match error.kind() {
         ErrorKind::ContextOverflow => Next::Shorten,
-        ErrorKind::RateLimited => {
-            Next::RetryAfter(error.retry_after().unwrap_or(std::time::Duration::from_secs(5)))
+        // Ask the error, not the kind: the server may have said not to retry.
+        _ if error.is_retryable() => {
+            Next::RetryAfter(error.retry_after().unwrap_or(std::time::Duration::from_secs(1)))
         }
-        _ if error.is_retryable() => Next::RetryAfter(std::time::Duration::from_secs(1)),
         // `Display` is safe to log and to show.
         _ => Next::GiveUp(error.to_string()),
     }
@@ -96,6 +99,21 @@ async fn ask(client: &Client, request: &Request) -> Next {
 * A proxy that wants to answer with the upstream's status reads
   `error.status()`. It is `None` for a timeout or a failure inside a stream,
   where the proxy has to pick a status of its own (502, 504).
+
+## The request ID
+
+The hosted APIs give every response an ID, which their support asks for:
+`request-id` from the Messages API, `x-request-id` from the OpenAI APIs. svir
+0.2.3 keeps it as `error.request_id()`, on every error after a response
+arrived; `Completion::request_id`, an `Option<String>` in its serde form; and
+`stream.request_id()`, on `EventStream` and `RawStream`, before the first
+event. `Display` and the `Trace` layer show it, so do not add it to a log line
+that prints the error.
+
+It is `None` before any response, and from a server that sends neither
+header; vLLM needs `--enable-request-id-headers`. A `Message` made from an
+answer does not hold it, and neither does a completion from a `Decoder` of
+one's own.
 
 ## The server's own message
 
@@ -210,6 +228,7 @@ fn explain(error: &Error) -> String {
 | Cannot find `Trace` in `svir::layer` | Enable the `tracing` feature |
 | Cannot find `Client` in `svir` | `default-features = false` turned the `client` feature off |
 | `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| No method `request_id`, `jitter`, or `with_retryable` | The lock file is on svir 0.2.2 or earlier: `cargo update -p svir` |
 | Cannot find `testing` in `svir`, or `MockServer` not found | Enable the `testing` feature (svir 0.2.2), under `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | A client with a custom backend is `Client<Backend>`; name the type, or make the function generic over `B: svir::http::Backend` |
 | A future is not `Send`, in a `Layer` or `Toolbox` impl | Something that is not `Send` (an `Rc`, a `std::sync::MutexGuard`) is held across an `.await` |

@@ -53,6 +53,9 @@ fn client() -> Result<Client<Mine>, Error> {
 - `request.body` — это `Some(HttpBody { length, stream })`. Отправляйте его с
   `Content-Length: length`, а не chunked: не каждый сервер модели принимает
   chunked-запрос. `stream` отдаёт `Result<Bytes, Error>`.
+- Возвращайте каждый заголовок ответа, с именем в нижнем регистре. Из них svir
+  читает тип содержимого, паузу перед повтором, `x-should-retry` и
+  [ID запроса](../errors#the-request-id).
 - Тело ответа — любой `Stream<Item = Result<Bytes, Error>>`, который
   `Send + Unpin + 'static`. `BoxBody` — его упакованная форма; бэкенд, который
   может назвать тип своего потока, обходится без упаковки.

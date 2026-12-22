@@ -181,12 +181,13 @@ last.
 | Layer | Behavior |
 |---|---|
 | `Retry::connect(n)` | Retries a call whose request never reached the server: a refused or timed-out connection. Always safe |
-| `Retry::transient(n)` | Also retries timeouts, rate limits, and server errors that came before the answer started |
-| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set; it doubles each time, up to 30 s. A `Retry-After` from the server wins |
+| `Retry::transient(n)` | Also retries what `error.is_retryable()` says may pass, before the answer started: timeouts, rate limits, server errors, and whatever the server marks with `x-should-retry` (svir 0.2.3) |
+| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set; it doubles each time, up to 30 s, less a random share of up to a quarter (svir 0.2.3). A wait the server asks for wins, and is kept as it is |
+| `.jitter(false)` on either | Waits exactly the backoff, without the random share: for a test that pins the waits (svir 0.2.3) |
 | `Timeout::first_token(d)` | Nothing of the answer (text, reasoning, a piece of a tool call) within `d` of the call |
 | `Timeout::idle(d)` | The server silent for `d` |
 | `Timeout::total(d)` | The answer not complete within `d` of the call |
-| `Trace` (feature `tracing`) | Reports each call through `tracing`: model, timings, finish, token counts, failures. Never text, reasoning, or the server's messages |
+| `Trace` (feature `tracing`) | Reports each call through `tracing`: model, timings, request ID (svir 0.2.3), finish, token counts, failures. Never text, reasoning, or the server's messages |
 
 What to know before adding `Retry`:
 
@@ -215,9 +216,9 @@ fn traced() -> Result<Client, Error> {
 | Level | Message | Fields |
 |---|---|---|
 | `debug` | `request` | `model`, `messages` (how many) |
-| `debug` | `response started` | `model`, `elapsed_ms` |
-| `info` | `answer complete` | `model`, `finish`, `input_tokens`, `output_tokens`, `elapsed_ms` |
-| `warn` | `request failed`, `answer failed` | `model`, `kind`, `elapsed_ms` |
+| `debug` | `response started` | `model`, `request_id`, `elapsed_ms` |
+| `info` | `answer complete` | `model`, `finish`, `request_id`, `input_tokens`, `output_tokens`, `elapsed_ms` |
+| `warn` | `request failed`, `answer failed` | `model`, `kind`, `request_id`, `elapsed_ms` |
 
 Nothing is printed until the application installs a `tracing` subscriber.
 
@@ -420,6 +421,8 @@ The contract of `send`:
   timeout as `ErrorKind::Timeout`. Mark a request that never left with
   `.with_unsent()`, which is what `Retry::connect` looks for. Status codes
   are svir's to map: return a 4xx or 5xx as a response, not as an error.
+* Return every response header, its name in lowercase: the wait before a
+  retry, `x-should-retry`, and the request ID are read from them.
 * Dropping the response body must close the exchange: that is how a
   cancelled call stops the generation.
 

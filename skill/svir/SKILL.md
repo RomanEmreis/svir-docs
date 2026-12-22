@@ -3,7 +3,7 @@ name: svir
 description: Talk to LLMs from Rust with the svir crate -- whole and streamed answers from OpenAI-compatible servers (LM Studio, llama.cpp, vLLM, mlx-lm, mlx-vlm, hosted endpoints), from the OpenAI Responses API (nothing stored on the server, encrypted reasoning sent back), and from the Anthropic Messages API (Claude, with signed thinking sent back), tool calling and the loop that feeds results back, a tool call required or forbidden, structured output (JSON to a schema, parsed into a type), image and file attachments, reasoning, typed errors, retries and timeouts as layers, relaying a model's event stream through a proxy, the Chat Completions, Responses, and Messages codecs on their own, and tests against a scripted model server. Use whenever Rust code depends on `svir`, whenever the task is to call a model, stream its answer, give it tools, get JSON out of it or relay its stream from Rust through an OpenAI-compatible endpoint, the OpenAI Responses API, or the Anthropic API, when upgrading svir, and when reviewing or debugging such code.
 license: MIT OR Apache-2.0
 metadata:
-  svir-version: "0.2.2"
+  svir-version: "0.2.3"
   msrv: "1.85"
   edition: "2024"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
@@ -20,7 +20,7 @@ servers need. Layers (middleware) and tool sets sit on top, opt-in. It is
 storage, and no MCP. Those are a few lines of the caller's code, and this
 skill shows them.
 
-**This skill describes svir 0.2.2, which speaks three wire APIs behind the same
+**This skill describes svir 0.2.3, which speaks three wire APIs behind the same
 types: OpenAI-compatible Chat Completions, the OpenAI Responses API, and the
 Anthropic Messages API, always streamed.** For a project on an older
 release, read `references/migration.md` first. Its shape is unlike the LLM SDKs most code was
@@ -52,7 +52,7 @@ In an existing project, read `Cargo.toml` first:
 | `features = ["schemars"]` | `Tools::add`, which derives a tool's input schema from its argument type, and `Schema::of`, which derives an answer's schema from a type |
 | `features = ["tracing"]` | The `Trace` layer |
 | `features = ["testing"]`, under `[dev-dependencies]` | `svir::testing`: a scripted model server for tests. Read `references/client.md` |
-| A lock file on 0.2.0 or 0.2.1 | No Responses API, no `svir::testing`, no `error.part()`. Read `references/migration.md` |
+| A lock file on 0.2.0, 0.2.1, or 0.2.2 | No request IDs, no `Retry::jitter`; before 0.2.2 also no Responses API, no `svir::testing`, no `error.part()`. Read `references/migration.md` |
 | `default-features = false` | Types and the codecs only: no `Client`, no `EventStream`, no layers, no attachments read from disk. Read `references/codec.md` |
 
 What else the caller's crate needs, and when:
@@ -320,7 +320,8 @@ shows both.
 * Build one `Client` and clone it; clones share the connection pool and what
   was learned about the server.
 * Return `svir::Error` or convert it; keep the kind. `error.is_retryable()`
-  says whether the same request can succeed later.
+  says whether the same request can succeed later. Ask the error, not
+  `error.kind()`: the server may have said otherwise.
 * Reasoning goes to the user as reasoning, never as the answer. It arrives as
   `Event::Reasoning` and stays in `Completion::reasoning`.
 * Do not write the JSON body, SSE parsing, or `Authorization` header by hand.
