@@ -75,11 +75,11 @@ can be moved into a task or kept in a struct. It also implements
 
 | Field | Type | Holds |
 |---|---|---|
-| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, or `Refusal` |
+| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, `Refusal`, or `SchemaMismatch` |
 | `text` | `String` | The answer, exactly as sent |
 | `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per reasoning item from the Responses API, one per thinking block from the Messages API |
-| `calls` | `Vec<ToolCall>` | Complete tool calls, in order. Empty with a `Length` finish |
-| `cut_calls` | `Vec<ToolCallDelta>` | With a `Length` finish, the calls the output limit cut off, as far as they arrived. Never to run |
+| `calls` | `Vec<ToolCall>` | Complete tool calls, in order. Empty when the answer stopped short |
+| `cut_calls` | `Vec<ToolCallDelta>` | The calls of an answer that stopped short, as far as they arrived: with a `Length` finish, and from the Messages API with `Refusal` or `SchemaMismatch`. Never to run |
 | `parts` | `Vec<Part>` | The text, reasoning, and calls in the order they arrived, from the Responses and Messages APIs; empty from Chat Completions, whose order is always reasoning, text, calls |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
@@ -106,6 +106,9 @@ fn describe(done: &Completion) -> &'static str {
         // The model would not answer, and `done.text` says why: show it as
         // the answer. It does not have a format the request asked for.
         FinishReason::Refusal => "the model refused",
+        // The answer never matched the schema it was held to: discard it.
+        // The same request can succeed when sent again.
+        FinishReason::SchemaMismatch => "the answer missed its schema",
         _ => "a finish reason this code does not know yet",
     }
 }
@@ -134,7 +137,16 @@ answer in a format they will not give; see
 filter stopped is `ContentFilter`. The Responses API sends a refusal as a part
 of its own, which is this finish too, with the refusal as the text. The
 Messages API ends a declined answer with a stop reason of its own, `refusal`,
-which is this finish too, with the text that streamed before it kept.
+which is this finish too, with the text that streamed before it kept. It can
+stop an answer that has calls in it: they are in `cut_calls`, not to run.
+
+A `SchemaMismatch` finish means the answer never matched the schema it was
+held to, of a [strict tool](./tools#strict-tools) or of the response format,
+and the server gave up. The newest Claude models end an answer this way. The
+text may be JSON cut short, and the calls, whole ones included, are in
+`cut_calls`. The answer is billed, and `usage` says for how much. Leave it out
+of the conversation; the same request can succeed when sent again, and svir
+does not send it again for you.
 
 An answer asked for as JSON is read into a type with `done.parse::<T>()`,
 which parses only an answer that finished with `Stop`; see
@@ -192,6 +204,9 @@ fn report(done: &Completion) {
         if let Some(reasoning) = usage.reasoning {
             println!("{reasoning} of them reasoning");
         }
+        if let Some(cached) = usage.cache_read {
+            println!("{cached} of the input came from the cache");
+        }
     }
     if let Some(rate) = done.tokens_per_second() {
         println!("{rate:.1} tokens per second");
@@ -203,6 +218,10 @@ fn report(done: &Completion) {
   `usage` as `None`; the answer is still complete. Never `unwrap` it.
 - `usage.total` and `usage.reasoning` are present only when the server sent
   them. svir reports what the server said; estimates are yours.
+- `usage.cache_read` and `usage.cache_write` are the tokens the server read
+  from its prompt cache and wrote to it. Both are within `usage.input`, which
+  is the whole prompt on every API: do not add them to it. `Some(0)` is a zero
+  the server reported, and `None` a count it did not send.
 - `tokens_per_second()` runs from the first visible token to the last, so the
   wait before the first token does not drag it down. It is `None` for a single
   token or a window under 50 ms: there is no honest rate then.

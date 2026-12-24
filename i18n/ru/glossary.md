@@ -32,13 +32,14 @@
 | reasoning parser | парсер рассуждений | Часть сервера, которая отделяет рассуждения от ответа (`--reasoning-parser` у vLLM) |
 | chat template | шаблон чата | Шаблон модели, который собирает промпт из сообщений |
 | usage | расход токенов | `Usage` |
+| prompt cache | кэш промпта | Токены, прочитанные из него и записанные в него: `Usage::cache_read`, `Usage::cache_write` |
 | finish reason | причина завершения | `FinishReason` |
 | refusal | отказ | Отказ модели отвечать; `FinishReason::Refusal` |
 | content filter | контент-фильтр | `ErrorKind::ContentFilter`, `FinishReason::ContentFilter` |
 | annotation | аннотация | Вердикт асинхронного контент-фильтра Azure по уже отправленному тексту |
 | tool | инструмент | Функция, которую модель может вызвать |
 | tool call | вызов инструмента | `ToolCall` |
-| cut call | обрезанный вызов | Вызов, который оборвал лимит вывода; `Completion::cut_calls`, не для выполнения |
+| cut call | обрезанный вызов | Вызов ответа, который остановился раньше времени; `Completion::cut_calls`, не для выполнения |
 | tool result | результат инструмента | `ToolResult` |
 | failed result | неудачный результат | `ToolResult::error`, флаг `is_error` |
 | tool choice | выбор инструмента | `ToolChoice`, `Request::tool_choice` |
@@ -46,6 +47,8 @@
 | handler | обработчик | |
 | schema | схема | JSON Schema входных данных инструмента или ответа; `Schema` |
 | strict schema | строгая схема | `Schema::strict`; не путать со строгим режимом разбора |
+| strict tool | строгий инструмент | `Tool::strict`: сервер держит аргументы вызова в рамках схемы |
+| schema mismatch | несовпадение со схемой | Ответ, который так и не совпал со схемой; `FinishReason::SchemaMismatch` |
 | structured output | структурированный вывод | Ответ в JSON или в JSON по схеме |
 | response format | формат ответа | `ResponseFormat`, `Request::response_format` |
 | loop | цикл | Цикл, возвращающий модели результаты инструментов |
@@ -73,6 +76,7 @@
 | compatibility handling | обработка совместимости | Запоминание полей, которые сервер отвергает |
 | lean retry | повтор без необязательных полей | Вторая попытка обработки совместимости; `ClientBuilder::lean_retry` |
 | crypto provider | криптопровайдер | ring или aws-lc-rs |
+| post-quantum key exchange | постквантовый обмен ключами | `X25519MLKEM768`; есть у `tls-aws-lc` |
 | feature (Cargo) | фича | Фича Cargo: `client`, `tls-ring`, `schemars`… |
 | loopback | loopback | Не переводится |
 | drop | drop | Освобождение значения в Rust; не переводится |

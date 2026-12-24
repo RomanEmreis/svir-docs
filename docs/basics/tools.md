@@ -15,7 +15,7 @@ bound you choose.
 
 | Type | Is |
 |---|---|
-| `Tool` | A description for the model: `name`, `description`, `input_schema` (JSON Schema) |
+| `Tool` | A description for the model: `name`, `description`, `input_schema` (JSON Schema), and `strict` |
 | `ToolCall` | A call the model made: `id`, `name`, and `arguments` as the raw JSON string it wrote |
 | `ToolResult` | The answer to one call: `call_id`, `content` (a string), and `is_error` for a failed call |
 | `Toolbox` | A trait: anything that lists tools and answers calls |
@@ -106,6 +106,53 @@ Your crate needs `schemars` version 1 for the derive: another major version's
 `JsonSchema` is a different trait. `add` and `add_tool` can be mixed in one
 registry.
 
+`Tool::of::<T>(name, description)` is the description alone, with the schema
+derived the same way: for a tool that needs more said, such as `strict`, or
+that is not in a registry.
+
+## Strict tools
+
+`Tool::strict(true)` asks the server to keep the arguments of a call to the
+schema exactly. It is off by default.
+
+```rust features="schemars"
+use schemars::JsonSchema;
+use serde::Deserialize;
+use svir::prelude::*;
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Weather {
+    /// The city, in English.
+    city: String,
+}
+
+fn tools() -> Tools {
+    let weather = Tool::of::<Weather>("weather", "The weather in a city.").strict(true);
+
+    Tools::new().add_tool(weather, |args: Weather| async move { format!("Sunny in {}", args.city) })
+}
+```
+
+| | Chat Completions | Responses API | Messages API |
+|---|---|---|---|
+| `strict(true)` | `"strict": true` | `"strict": true` | `"strict": true` |
+| Not strict | Nothing | `"strict": false` | Nothing |
+
+- **The schema is sent as it is**, and the hosted APIs refuse one that strict
+  mode does not take. Every object sets `additionalProperties: false`, which
+  `#[serde(deny_unknown_fields)]` derives. OpenAI also wants every property
+  listed under `required`, an optional one as a type that allows `null`;
+  schemars leaves an `Option` field out of `required`.
+- **The Responses API is told either way.** Left without the flag, it makes a
+  schema strict where it can, and the optional arguments become required.
+- **On the newest Claude models a strict tool takes the place of a required
+  call**, which they refuse: leave the choice to the model, and ask for the call
+  in the prompt. An answer there can still end without a call that fits, as
+  [`FinishReason::SchemaMismatch`](./answers#the-completion).
+- **The type is still the check.** A server may not know the flag, and `Tools`
+  deserializes the arguments as for any tool.
+
 ## What a handler returns
 
 | Return type | The model receives |
@@ -160,9 +207,10 @@ the user's message. Four things keep the loop correct:
   never made; most servers reject that request.
 - **Every call gets a result.** A model can ask for several tools at once;
   `call_all` answers them all, in order.
-- **Test `calls`, not `finish`.** An answer cut off by the output limit is
-  `FinishReason::Length` with no calls, and ends the loop as an answer. The
-  calls it began are in `cut_calls`, never to run.
+- **Test `calls`, not `finish`.** An answer that stopped short has no calls,
+  and ends the loop as an answer: `FinishReason::Length`, or `Refusal` and
+  `SchemaMismatch` from the Messages API. The calls it began are in
+  `cut_calls`, never to run. `finish` tells the caller which it was.
 - **The bound is yours.** A model can call tools forever. So is what happens at
   the bound.
 
@@ -248,7 +296,8 @@ fn classify(ticket: &str) -> Request {
   same. vLLM takes a choice only when started with a tool-call parser
   (`--enable-auto-tool-choice --tool-call-parser ...`); without one, a
   request with tools fails with `400` unless its choice is `None`. The newest
-  Claude models reject `Required` and a named tool with `400`.
+  Claude models reject `Required` and a named tool with `400`; use a
+  [strict tool](#strict-tools) there.
 - **A call of a named tool finishes with `ToolCalls`.** vLLM finishes it with
   `stop` on the wire, as OpenAI has been reported to; svir reads the calls and
   makes the finish `ToolCalls`, as for `Auto` and `Required`.

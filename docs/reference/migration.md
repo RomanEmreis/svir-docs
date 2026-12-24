@@ -18,6 +18,27 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.4
+
+### Compiles, answers differently {/* #024-compiles-answers-differently */}
+
+- **An optional argument of a tool can be left out again on the Responses
+  API.** svir sent tools without `strict`, and the API made their schemas
+  strict where it could, with every property required. It gets `strict: false`
+  now. If you relied on arguments that always fit the schema, ask for it with
+  [`Tool::strict(true)`](../basics/tools#strict-tools).
+- **An answer that never matched its schema completes.** When a Claude model
+  gives up on a schema, the call returned the error `Unsupported`; it returns a
+  completion with [`FinishReason::SchemaMismatch`](../basics/answers#the-completion)
+  now. Code that takes every `Ok` for an answer should look at `finish`, a tool
+  loop above all: `calls` is empty.
+- **A Messages refusal with tool calls completes too**, with
+  `FinishReason::Refusal` and the calls in `cut_calls`. It was the error
+  `Protocol`.
+- **A TLS feature needs rustls 0.23.48.** Cargo raises it, unless your build
+  pins an older one. With `tls-aws-lc`, a connection prefers a
+  [post-quantum key exchange](../client/features#tls-and-the-crypto-provider).
+
 ## 0.2.3
 
 ### Compiles, answers differently {/* #023-compiles-answers-differently */}

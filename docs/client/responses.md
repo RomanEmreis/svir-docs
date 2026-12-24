@@ -64,10 +64,10 @@ fn local() -> Result<Client, Error> {
 | | Responses API |
 |---|---|
 | `system(..)` | The `instructions` field |
-| `max_tokens(n)` | `max_output_tokens` |
+| `max_tokens(n)` | `max_output_tokens`. OpenAI rejects fewer than 16 with `400` |
 | Parts | One `input` item per user message, its parts in the order given: text and text files as `input_text`, an image as `input_image` with a data URL |
 | Tool results | A `function_call_output` item each, with `error: ` before a failed one, as the API has no field for it |
-| Tools | Function tools only. The built-in tools, such as web search or a code interpreter, run on the server and are not sent |
+| Tools | Function tools only. The built-in tools, such as web search or a code interpreter, run on the server and are not sent. `strict` always goes with a tool, `false` unless it is a [strict tool](../basics/tools#strict-tools): left out, the API makes the schema strict where it can |
 | `reasoning(effort)` | `reasoning.effort`: `Off` as `none`, every other level by its name. No summary is asked for. See [reasoning effort](../basics/requests#reasoning-effort) |
 | `tool_choice(..)` | `none`, `required`, or one tool by name. See [Tools](../basics/tools#requiring-or-forbidding-a-call) |
 | `response_format(..)` | `text.format`: a schema, or `json_object` for JSON. See [Structured output](../basics/structured-output) |
@@ -127,8 +127,8 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `response.incomplete` for `content_filter` | `ContentFilter` |
 | `response.incomplete` for a reason svir does not know | `Unsupported` |
 
-`Usage::input` counts the whole prompt, the cached tokens included;
-`reasoning` is the API's reasoning tokens. The rest of
+`Usage::input` counts the whole prompt, the cached tokens included, and
+`cache_read` and `cache_write` say how many those were; `reasoning` is the API's reasoning tokens. The rest of
 [Reading an answer](../basics/answers) holds as it is.
 
 ## Errors

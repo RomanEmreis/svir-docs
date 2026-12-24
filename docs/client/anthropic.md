@@ -67,9 +67,10 @@ fn local() -> Result<Client, Error> {
 | `max_tokens` | Required: a request without it is `Unsupported` before anything is sent |
 | `system(..)` | The top-level `system` field |
 | Parts | Each a block of its own, in the order given: text, an image as base64, a text file as text wrapped with its name |
+| Tools | Name, description, and schema, with `strict` for a [strict tool](../basics/tools#strict-tools) |
 | Tool results | A user message of `tool_result` blocks, with `is_error` for a failed one |
 | `reasoning(effort)` | Adaptive thinking, shown as a summary, at that effort; `Off` turns thinking off, `Minimal` is `Unsupported`. See [reasoning effort](../basics/requests#reasoning-effort) |
-| `tool_choice(..)` | `none`, `any` for `Required`, or one tool by name. See [Tools](../basics/tools#requiring-or-forbidding-a-call) |
+| `tool_choice(..)` | `none`, `any` for `Required`, or one tool by name; the newest models refuse the last two. See [Tools](../basics/tools#requiring-or-forbidding-a-call) |
 | `response_format(..)` | A schema only, in `output_config.format`. See [Structured output](../basics/structured-output) |
 | `temperature(..)` | Sent as set. API version `2026-10-21` rejects it on hosted models; a compatible server may take it |
 
@@ -123,11 +124,13 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `end_turn`, `stop_sequence` | `Stop` |
 | `tool_use` | `ToolCalls` |
 | `max_tokens`, `model_context_window_exceeded` | `Length` |
-| `refusal` | `Refusal`, with the text that streamed before it kept |
+| `refusal` | `Refusal`, with the text that streamed before it kept, and any calls in `cut_calls` |
+| `schema_enforcement_failed` | `SchemaMismatch`, with the text kept, and any calls in `cut_calls` |
 | `pause_turn`, or one svir does not know | `Unsupported` |
 
 `Usage::input` counts the whole prompt, the tokens the cache read and wrote
-included; `output` is the API's running total, and `reasoning` its thinking
+included, and `cache_read` and `cache_write` say how many those were. svir does
+not ask for caching itself. `output` is the API's running total, and `reasoning` its thinking
 tokens when it reports them. The rest of [Reading an answer](../basics/answers)
 holds as it is.
 

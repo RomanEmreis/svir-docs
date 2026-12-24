@@ -348,8 +348,8 @@ the crypto provider the build chooses:
 
 | Feature | Provider |
 |---|---|
-| `tls-ring` | ring. Builds without a C toolchain everywhere |
-| `tls-aws-lc` | aws-lc-rs. With both features on, this one is used |
+| `tls-ring` | ring. Builds without a C toolchain everywhere. No post-quantum key exchange, for which rustls has deprecated the provider; it works as before |
+| `tls-aws-lc` | aws-lc-rs. Prefers a post-quantum key exchange, `X25519MLKEM768` (svir 0.2.4). With both features on, this one is used |
 
 ```toml
 [dependencies]

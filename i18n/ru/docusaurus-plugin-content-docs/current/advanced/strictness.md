@@ -48,7 +48,7 @@ fn lenient() -> Result<Client, Error> {
 Отказ, присланный в `refusal` вместо `content`, читается в обоих режимах: это
 текст ответа, а причина завершения — `Refusal`. Ответ, который одновременно и
 содержимое, и отказ, или отказ с вызовами инструментов — это `Protocol` в
-обоих.
+обоих. Исключение — Messages API; см. [ниже](#the-messages-api).
 
 Контент-фильтр Azure OpenAI присылает чанки, которые ничего не несут из
 ответа, и оба режима читают их одинаково:
@@ -79,8 +79,11 @@ Messages API обещает добавлять типы событий и пол
 
 Его причины остановки соответствуют тем же завершениям: `end_turn` и
 `stop_sequence` — это `Stop`, `max_tokens` и `model_context_window_exceeded` —
-`Length`, `tool_use` — `ToolCalls`, а `refusal` — `Refusal`. К вызовам
-инструментов те же правила, что и в Chat Completions.
+`Length`, `tool_use` — `ToolCalls`, `refusal` — `Refusal`, а
+`schema_enforcement_failed` — `SchemaMismatch`. К вызовам инструментов те же
+правила, что и в Chat Completions, кроме последних двух причин: они могут
+остановить ответ после вызова или внутри него, поэтому его вызовы сохраняются в
+`cut_calls`, как при `Length`.
 
 ### Responses API {/* #the-responses-api */}
 
