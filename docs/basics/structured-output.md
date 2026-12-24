@@ -106,9 +106,15 @@ default and sent only when on.
   to the schema, strict or not, on Chat Completions. mlx-lm reads no response
   format at all, nor do LM Studio's Responses and Messages endpoints: the
   answer is free text, and `parse` fails.
+- **The newest Claude models** can give up on a schema: the finish is then
+  [`FinishReason::SchemaMismatch`](./answers#the-completion), and `parse`
+  fails. The same request can succeed when sent again.
 
 svir does not rewrite a derived schema to fit: rewritten, it would no longer
 say what the type says.
+
+A tool's arguments are held to their schema the same way, with
+[`Tool::strict`](./tools#strict-tools).
 
 ## Any JSON object
 

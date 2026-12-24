@@ -64,10 +64,10 @@ fn local() -> Result<Client, Error> {
 | | Responses API |
 |---|---|
 | `system(..)` | Поле `instructions` |
-| `max_tokens(n)` | `max_output_tokens` |
+| `max_tokens(n)` | `max_output_tokens`. Меньше 16 OpenAI отвергает с `400` |
 | Части | Один элемент `input` на сообщение пользователя, его части в заданном порядке: текст и текстовые файлы как `input_text`, изображение как `input_image` с data URL |
 | Результаты инструментов | По элементу `function_call_output` на каждый, с `error: ` перед неудачным, потому что у API нет для этого поля |
-| Инструменты | Только функции. Встроенные инструменты, например веб-поиск или интерпретатор кода, работают на сервере и не отправляются |
+| Инструменты | Только функции. Встроенные инструменты, например веб-поиск или интерпретатор кода, работают на сервере и не отправляются. С инструментом всегда уходит `strict`, равный `false`, если это не [строгий инструмент](../basics/tools#strict-tools): без него API делает схему строгой, где может |
 | `reasoning(effort)` | `reasoning.effort`: `Off` как `none`, остальные уровни по имени. Сводка не запрашивается. См. [глубину рассуждений](../basics/requests#reasoning-effort) |
 | `tool_choice(..)` | `none`, `required` или один инструмент по имени. См. [Инструменты](../basics/tools#requiring-or-forbidding-a-call) |
 | `response_format(..)` | `text.format`: схема или `json_object` для JSON. См. [Структурированный вывод](../basics/structured-output) |
@@ -128,7 +128,8 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `response.incomplete` из-за `content_filter` | `ContentFilter` |
 | `response.incomplete` по причине, незнакомой svir | `Unsupported` |
 
-`Usage::input` считает весь промпт, включая токены из кэша; `reasoning` — это
+`Usage::input` считает весь промпт, включая токены из кэша, а сколько их было,
+говорят `cache_read` и `cache_write`; `reasoning` — это
 токены рассуждений по данным API. Остальное из [Чтения ответа](../basics/answers)
 остаётся как есть.
 

@@ -251,7 +251,8 @@ fn weather(city: &str) -> Request {
   struct has `#[serde(deny_unknown_fields)]` and no `Option` fields (schemars
   leaves an `Option` out of `required`). Local servers constrain sampling to
   the schema, strict or not, except mlx-lm, which reads no response format.
-  svir never rewrites a schema to fit.
+  svir never rewrites a schema to fit. A tool's arguments are held to their
+  schema with `Tool::strict`; see `tools.md`.
 * **`ResponseFormat::Json`**: OpenAI rejects it unless the messages contain
   the word "JSON"; LM Studio rejects it with a 400 and wants a schema.
 * **`done.parse::<T>()`** reads the text with serde. Only an answer that
@@ -265,6 +266,9 @@ fn weather(city: &str) -> Request {
 * **A model may refuse**, OpenAI's above all when asked for a format: the
   finish is `FinishReason::Refusal` and the text is the refusal. `parse`
   fails on it. See `streaming.md`.
+* **The newest Claude models can give up on a schema**: the finish is
+  `FinishReason::SchemaMismatch` (svir 0.2.4), and `parse` fails on it. Send
+  the request again, or simplify the schema.
 * **`parse` reads the text, never the reasoning.** LM Studio with reasoning
   on (effort unset, `Low`, `Medium`) holds the reasoning to the schema and
   sends the whole JSON as reasoning, with no text. Ask it for

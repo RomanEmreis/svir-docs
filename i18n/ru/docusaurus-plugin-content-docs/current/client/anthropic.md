@@ -67,9 +67,10 @@ fn local() -> Result<Client, Error> {
 | `max_tokens` | Обязателен: запрос без него — `Unsupported` ещё до отправки |
 | `system(..)` | Поле `system` верхнего уровня |
 | Части | Каждая — отдельный блок, в заданном порядке: текст, изображение в base64, текстовый файл как текст, обёрнутый его именем |
+| Инструменты | Имя, описание и схема, с `strict` у [строгого инструмента](../basics/tools#strict-tools) |
 | Результаты инструментов | Сообщение пользователя из блоков `tool_result`, с `is_error` у неудачного |
 | `reasoning(effort)` | Адаптивные рассуждения с этой глубиной, показанные в виде сводки; `Off` выключает рассуждения, `Minimal` — `Unsupported`. См. [глубину рассуждений](../basics/requests#reasoning-effort) |
-| `tool_choice(..)` | `none`, `any` для `Required` или один инструмент по имени. См. [Инструменты](../basics/tools#requiring-or-forbidding-a-call) |
+| `tool_choice(..)` | `none`, `any` для `Required` или один инструмент по имени; новейшие модели отвергают последние два. См. [Инструменты](../basics/tools#requiring-or-forbidding-a-call) |
 | `response_format(..)` | Только схема, в `output_config.format`. См. [Структурированный вывод](../basics/structured-output) |
 | `temperature(..)` | Отправляется как задано. Версия API `2026-10-21` отвергает её у хостинговых моделей; совместимый сервер может принять |
 
@@ -123,11 +124,13 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `end_turn`, `stop_sequence` | `Stop` |
 | `tool_use` | `ToolCalls` |
 | `max_tokens`, `model_context_window_exceeded` | `Length` |
-| `refusal` | `Refusal`, текст, пришедший до него, сохраняется |
+| `refusal` | `Refusal`, текст, пришедший до него, сохраняется, а вызовы лежат в `cut_calls` |
+| `schema_enforcement_failed` | `SchemaMismatch`, текст сохраняется, а вызовы лежат в `cut_calls` |
 | `pause_turn` или незнакомая svir | `Unsupported` |
 
 `Usage::input` считает весь промпт, включая токены, прочитанные из кэша и
-записанные в него; `output` — нарастающий итог API, а `reasoning` — токены
+записанные в него, а сколько их было, говорят `cache_read` и `cache_write`. Сам
+svir кэширование не запрашивает. `output` — нарастающий итог API, а `reasoning` — токены
 рассуждений, если API их сообщает. Остальное из [Чтения ответа](../basics/answers)
 остаётся как есть.
 

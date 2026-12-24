@@ -14,7 +14,7 @@ svir — один крейт без процедурных макросов. Е�
 | `client` | `Client`, `EventStream`, транспорт на hyper, вложения с диска | Да |
 | `tls-ring` | HTTPS во встроенном транспорте, через rustls с провайдером ring и корнями webpki | Нет |
 | `tls-aws-lc` | HTTPS во встроенном транспорте, через rustls с провайдером aws-lc-rs и корнями webpki | Нет |
-| `schemars` | `Tools::add` и `Schema::of`, которые выводят из типа схему входных данных инструмента и схему ответа | Нет |
+| `schemars` | `Tools::add`, `Tool::of` и `Schema::of`, которые выводят из типа схему входных данных инструмента и схему ответа | Нет |
 | `tracing` | [Слой `Trace`](./layers#trace) | Нет |
 | `testing` | [`svir::testing`](./testing): сервер модели по сценарию для ваших тестов, вместе с `client` | Нет |
 
@@ -26,9 +26,9 @@ API, всегда входят в крейт: протокол, которому
 
 | Что там | Что это значит |
 |---|---|
-| `svir = "0.2"` и нет ключа `features` | Клиент по обычному HTTP: всё, кроме HTTPS, `Tools::add`, `Schema::of` и `Trace` |
+| `svir = "0.2"` и нет ключа `features` | Клиент по обычному HTTP: всё, кроме HTTPS, `Tools::add`, `Tool::of`, `Schema::of` и `Trace` |
 | `features = ["tls-ring"]` или `["tls-aws-lc"]` | Клиент по HTTP и HTTPS |
-| `features = ["schemars"]` | `Tools::add` и `Schema::of`; крейту для derive нужен ещё `schemars = "1"` |
+| `features = ["schemars"]` | `Tools::add`, `Tool::of` и `Schema::of`; крейту для derive нужен ещё `schemars = "1"` |
 | `features = ["tracing"]` | Слой `Trace` |
 | `features = ["testing"]` в `[dev-dependencies]` | `MockServer`, `Scripted`, `Reply` и `Answer` в тестах |
 | `default-features = false` | Только типы и кодеки: нет `Client`, `EventStream`, слоёв и вложений с диска. См. [Кодек сам по себе](../advanced/codec) |
@@ -40,7 +40,7 @@ API, всегда входят в крейт: протокол, которому
 | Любого использования `Client` | `tokio` с рантаймом; клиент работает на Tokio |
 | Типизированных аргументов инструментов, `Completion::parse` | `serde` с `derive` |
 | Схемы инструмента, написанной вручную | `serde_json` |
-| `Tools::add`, `Schema::of` | `schemars = "1"` рядом с фичей `schemars` у svir |
+| `Tools::add`, `Tool::of`, `Schema::of` | `schemars = "1"` рядом с фичей `schemars` у svir |
 | Собственного HTTP-бэкенда | `bytes` и `futures-core` |
 
 ## TLS и криптопровайдер {/* #tls-and-the-crypto-provider */}
@@ -51,8 +51,8 @@ TLS нет. HTTPS — это rustls с корнями webpki и HTTP/2 чере�
 
 | Фича | Провайдер |
 |---|---|
-| `tls-ring` | ring. Собирается везде без C-тулчейна |
-| `tls-aws-lc` | aws-lc-rs. Если включены обе фичи, используется эта |
+| `tls-ring` | ring. Собирается везде без C-тулчейна. Постквантового обмена ключами нет |
+| `tls-aws-lc` | aws-lc-rs. Предпочитает постквантовый обмен ключами, `X25519MLKEM768`, если он есть у сервера. Если включены обе фичи, используется эта |
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -64,6 +64,11 @@ svir = { version = "0.2", features = ["tls-ring"] }
 с ним принимает URL `https://` без этих фич. Встроенный транспорт не следует
 редиректам, не использует прокси и доверяет корням по умолчанию; для всего
 остального см. [Собственный HTTP-бэкенд](./custom-backend).
+
+rustls объявил свой провайдер ring устаревшим, потому что в нём нет
+постквантового обмена ключами. `tls-ring` работает как прежде, и сборка с ним не
+получает от svir предупреждений. Берите `tls-aws-lc`, если трафик, записанный
+сегодня, должен остаться тайной и для будущего квантового компьютера.
 
 svir всегда явно передаёт свой провайдер в rustls, поэтому работает с любым.
 Но выбор всё равно важен для остальной сборки: rustls выбирает провайдер по

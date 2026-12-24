@@ -45,7 +45,8 @@ as OpenAI has been reported to.
 
 A refusal, sent in `refusal` in place of `content`, is read in both modes: it
 is the answer's text, and the finish is `Refusal`. An answer that is both
-content and a refusal, or a refusal with tool calls, is `Protocol` in both.
+content and a refusal, or a refusal with tool calls, is `Protocol` in both. The
+Messages API is the exception; see [below](#the-messages-api).
 
 Azure OpenAI's content filter sends chunks that carry nothing of the answer,
 and both modes read them the same way:
@@ -76,8 +77,11 @@ skip what they do not know, so its decoder reads past them in both modes:
 
 Its stop reasons map to the same finishes: `end_turn` and `stop_sequence` are
 `Stop`, `max_tokens` and `model_context_window_exceeded` are `Length`,
-`tool_use` is `ToolCalls`, and `refusal` is `Refusal`. Tool calls are held to
-the same rules as in Chat Completions.
+`tool_use` is `ToolCalls`, `refusal` is `Refusal`, and
+`schema_enforcement_failed` is `SchemaMismatch`. Tool calls are held to the
+same rules as in Chat Completions, but for the last two: they can stop an
+answer after a call or inside one, so its calls are kept in `cut_calls`, as
+with `Length`.
 
 ### The Responses API
 

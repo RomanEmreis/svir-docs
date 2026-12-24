@@ -75,11 +75,11 @@ async fn show(client: &Client, request: &Request) -> Result<Completion, Error> {
 
 | Поле | Тип | Что хранит |
 |---|---|---|
-| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter` или `Refusal` |
+| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, `Refusal` или `SchemaMismatch` |
 | `text` | `String` | Ответ — ровно в том виде, в каком пришёл |
 | `reasoning` | `Vec<Reasoning>` | Рассуждения: по записи на источник из Chat Completions, по записи на элемент рассуждений из Responses API, по записи на блок рассуждений из Messages API |
-| `calls` | `Vec<ToolCall>` | Полные вызовы инструментов, по порядку. Пуст при завершении `Length` |
-| `cut_calls` | `Vec<ToolCallDelta>` | При завершении `Length` — вызовы, которые оборвал лимит вывода, в том виде, в каком успели прийти. Не для выполнения |
+| `calls` | `Vec<ToolCall>` | Полные вызовы инструментов, по порядку. Пуст, если ответ остановился раньше времени |
+| `cut_calls` | `Vec<ToolCallDelta>` | Вызовы ответа, который остановился раньше времени, в том виде, в каком успели прийти: при завершении `Length`, а из Messages API — и при `Refusal` или `SchemaMismatch`. Не для выполнения |
 | `parts` | `Vec<Part>` | Текст, рассуждения и вызовы в том порядке, в каком пришли, из Responses API и Messages API; из Chat Completions пусто: там порядок всегда — рассуждения, текст, вызовы |
 | `usage` | `Option<Usage>` | Расход токенов, если сервер его сообщил |
 | `timing` | `Option<Timing>` | Когда пришли первый и последний видимые токены |
@@ -106,6 +106,9 @@ fn describe(done: &Completion) -> &'static str {
         // The model would not answer, and `done.text` says why: show it as
         // the answer. It does not have a format the request asked for.
         FinishReason::Refusal => "the model refused",
+        // The answer never matched the schema it was held to: discard it.
+        // The same request can succeed when sent again.
+        FinishReason::SchemaMismatch => "the answer missed its schema",
         _ => "a finish reason this code does not know yet",
     }
 }
@@ -135,7 +138,16 @@ Azure. Поэтому код, который показывает дельты �
 присылает отказ отдельной частью; это тоже это завершение, и отказ становится
 текстом. Messages API завершает отклонённый ответ собственной причиной
 остановки `refusal`; это тоже это завершение, и текст, пришедший до неё,
-сохраняется.
+сохраняется. Она может остановить ответ, в котором уже есть вызовы: они лежат
+в `cut_calls`, и выполнять их нельзя.
+
+Завершение `SchemaMismatch` значит, что ответ так и не совпал со схемой,
+которой должен был следовать, — [строгого инструмента](./tools#strict-tools)
+или формата ответа, — и сервер сдался. Так завершают ответ новейшие модели
+Claude. Текст может быть оборванным JSON, а вызовы, даже целые, лежат в
+`cut_calls`. За такой ответ берут плату, и `usage` говорит, за сколько токенов.
+Не включайте его в диалог; тот же запрос, отправленный снова, может удаться, но
+сам svir его не повторяет.
 
 Ответ, запрошенный в JSON, читается в тип через `done.parse::<T>()`, который
 разбирает только ответ, завершившийся с `Stop`; см.
@@ -194,6 +206,9 @@ fn report(done: &Completion) {
         if let Some(reasoning) = usage.reasoning {
             println!("{reasoning} of them reasoning");
         }
+        if let Some(cached) = usage.cache_read {
+            println!("{cached} of the input came from the cache");
+        }
     }
     if let Some(rate) = done.tokens_per_second() {
         println!("{rate:.1} tokens per second");
@@ -206,6 +221,10 @@ fn report(done: &Completion) {
   `unwrap`.
 - `usage.total` и `usage.reasoning` есть, только если их прислал сервер. svir
   сообщает то, что сказал сервер; оценки — ваша забота.
+- `usage.cache_read` и `usage.cache_write` — токены, которые сервер прочитал из
+  кэша промпта и записал в него. И те и другие уже входят в `usage.input`,
+  который в любом API считает весь промпт: не прибавляйте их к нему. `Some(0)` —
+  это ноль, о котором сообщил сервер, а `None` — число, которого он не прислал.
 - `tokens_per_second()` считается от первого видимого токена до последнего,
   поэтому ожидание первого токена не занижает скорость. Для одного токена или
   окна короче 50 мс он равен `None`: честной скорости тогда нет.
