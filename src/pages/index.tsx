@@ -100,7 +100,7 @@ function HomepageHeader() {
   );
 }
 
-const SERVERS = ['LM Studio', 'llama.cpp', 'vLLM', 'mlx-lm', 'Azure OpenAI'];
+const SERVERS = ['LM Studio', 'llama.cpp', 'vLLM', 'mlx-lm', 'oMLX', 'Azure OpenAI', 'OpenAI Responses API'];
 
 function WorksWith() {
   return (
@@ -119,7 +119,7 @@ function WorksWith() {
             <Translate id="homepage.worksWith.hosted">OpenAI-compatible endpoints</Translate>
           </li>
           <li>
-            <Translate id="homepage.worksWith.anthropic">the Anthropic API</Translate>
+            <Translate id="homepage.worksWith.anthropic">Anthropic API</Translate>
           </li>
         </ul>
       </div>
