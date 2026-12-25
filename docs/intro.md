@@ -119,10 +119,10 @@ The core is the protocol:
 - **Transport**: HTTP, and HTTPS with the rustls provider you choose, with
   optional Bearer authentication, typed status mapping, timeouts, and
   cancellation by drop.
-- **Compatibility**: a Chat Completions server that rejects optional fields
-  such as `reasoning_effort` is detected once and remembered, unless the
-  caller turns that off. What the answer must meet, a tool choice or a response format, is
-  never dropped.
+- **Compatibility**: an optional field a Chat Completions model refuses, such as
+  a level of `reasoning_effort`, is detected once and left out for that model,
+  unless the caller turns that off, and the answer says so. What the answer must
+  meet, a tool choice or a response format, is never dropped.
 
 On top of it, opt-in:
 

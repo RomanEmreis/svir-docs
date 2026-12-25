@@ -80,7 +80,9 @@ a WebSocket, anything that takes bytes.
   downstream disconnects, drop the stream.
 - `raw.request_id()` is the provider's [ID of the response](../errors#the-request-id),
   known before the first byte. The completion a decoder of your own gives has
-  none, since a decoder sees no headers: take it from the stream.
+  none, since a decoder sees no headers: take it from the stream. The same goes
+  for `raw.left_out()`, the fields the request
+  [went without](../client/configuration#what-an-answer-went-without).
 - `send` does not pass through [layers](../client/layers): they work on events.
 
 ## Answering with the upstream's status

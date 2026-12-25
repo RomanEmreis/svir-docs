@@ -56,6 +56,7 @@ After `Completed`, or after an `Err`, `next()` returns `None`. `Event` is
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
 | `request_id` | `Option<String>` | The provider's ID of the response, when it sent one (svir 0.2.3); see `errors.md` |
+| `left_out` | `LeftOut` | The optional fields the server refused and the request went without, `reasoning` and `usage` (svir 0.2.5); see `client.md` |
 
 Act on `finish`:
 
