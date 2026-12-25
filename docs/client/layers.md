@@ -74,10 +74,12 @@ With the `tracing` feature, `Trace` reports each call through the
 |---|---|---|
 | `debug` | `request` | `model`, `messages` |
 | `debug` | `response started` | `model`, `request_id`, `elapsed_ms` |
-| `info` | `answer complete` | `model`, `finish`, `request_id`, `input_tokens`, `output_tokens`, `elapsed_ms` |
+| `info` | `answer complete` | `model`, `finish`, `request_id`, `left_out`, `input_tokens`, `output_tokens`, `elapsed_ms` |
 | `warn` | `request failed`, `answer failed` | `model`, `kind`, `request_id`, `elapsed_ms` |
 
-`request_id` is there when the server [sent one](../errors#the-request-id).
+`request_id` is there when the server [sent one](../errors#the-request-id), and
+`left_out` when the request
+[went without](./configuration#what-an-answer-went-without) an optional field.
 It never records text, reasoning, tool arguments, or the server's messages, so
 it is safe to leave on in production.
 

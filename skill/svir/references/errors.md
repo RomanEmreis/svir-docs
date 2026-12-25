@@ -173,7 +173,7 @@ fn explain(error: &Error) -> String {
 | `Protocol`: "a tool call has no ID or no name" | The server sent a call without one in an answer the output limit did not cut off. With a `Length` finish such a call is in `cut_calls`, not an error (svir 0.1.7) |
 | `Server`, and `server_message()` says the output "does not match the expected" format | llama.cpp could not parse what the model wrote, often a tool call it did not expect, such as one under `ToolChoice::None` |
 | `Unsupported`, detail "HTTP 400" or "HTTP 422" | The server rejected the request. Read `server_message()`. Common: a model without tool or image support, or a message the server's chat template cannot take |
-| `Unsupported`, detail "HTTP 400", with `lean_retry(false)`, on a request with an `Effort` | The server rejected `reasoning_effort` (or `stream_options`), and the second attempt without them is off. `server_message()` says which; vLLM with Qwen3.8: "Unexpected reasoning effort high. Supported types are xhigh (default), medium, and low." Ask with an effort the server takes |
+| `Unsupported`, detail "HTTP 400", with `lean_retry(false)`, on a request with an `Effort` | The server rejected `reasoning_effort` (or `stream_options`), and sending it again without them is off. `server_message()` says which; vLLM with Qwen3.8: "Unexpected reasoning effort high. Supported types are xhigh (default), medium, and low." Ask with an effort the server takes |
 | `Unsupported`, detail "HTTP 400", on a request with tools: "\"auto\" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set" | vLLM started without a tool-call parser. Start it with `--enable-auto-tool-choice --tool-call-parser` and the parser for the model |
 | `Transport`, detail "HTTP 500", on a message with an image: "image input is not supported" | llama.cpp without the model's image projector: start it with `--mmproj`. The kind is retryable, but sending the request again fails the same way |
 | `Timeout`: "the server sent no response" or "the response stalled" | Silence for longer than the idle timeout (5 min by default). A local model on a long prompt can take longer; raise `idle_timeout` |
@@ -195,8 +195,9 @@ fn explain(error: &Error) -> String {
 | `Attachment`: "a text file is not the escaped length it declares" | `TextFile::escaped_len` declared a length the file does not have, or the file changed and kept its size. Measure the whole file with `svir::body::escaped_len` |
 | `Attachment`: "the file changed size after the body was built", or "the file changed after the body was built" | The file was written to between measuring and sending. On svir 0.2.1 and older these and a wrong declared length were one message: "an attachment changed after the body was built, or is not the length it declares" |
 | `ResponseLimit` | A response over 64 MiB, an event over 256 KiB, or more than 64 tool calls. Raise `Limits` if that is expected |
-| `done.usage` is `None` | The server does not report usage, or it rejected the field and the client stopped asking |
-| `Effort` stops changing anything, and `done.usage` is `None`, on vLLM | The chat template rejected the effort (Qwen3.8's has no `High`), and the client stopped sending the optional fields. Use an effort the template names; a new client sends them again |
+| `done.usage` is `None` | The server does not report usage, or refused to be asked for it: `done.left_out.usage` is then `true` (svir 0.2.5) |
+| An `Effort` changes nothing, and `done.left_out.reasoning` is `true` | The model refused that level, and was asked without it: on vLLM the chat template names the levels, and Qwen3.8's has no `High`. Use an effort it takes |
+| Every `Effort` stops changing anything, and `done.usage` is `None` | svir 0.2.4 or earlier: after one refused level the client drops the effort and usage for every model. `cargo update -p svir`, or use an effort the server takes and a new client |
 | `done.text` starts with blank lines | The server left them after the reasoning. Trim for display |
 | `done.text` holds the reasoning, then `</think>` and the answer | The server has no reasoning parser, and the model's chat template opens `<think>` in the prompt. Turn the parser on: `--reasoning-parser` for vLLM |
 | `done.text` is empty and `finish` is `Length` | Reasoning used the whole output budget. Raise `max_tokens`, or lower the effort |
@@ -231,6 +232,7 @@ fn explain(error: &Error) -> String {
 | Cannot find `Trace` in `svir::layer` | Enable the `tracing` feature |
 | Cannot find `Client` in `svir` | `default-features = false` turned the `client` feature off |
 | `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| No field or method `left_out` | The lock file is on svir 0.2.4 or earlier: `cargo update -p svir` |
 | No method `request_id`, `jitter`, or `with_retryable` | The lock file is on svir 0.2.2 or earlier: `cargo update -p svir` |
 | Cannot find `testing` in `svir`, or `MockServer` not found | Enable the `testing` feature (svir 0.2.2), under `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | A client with a custom backend is `Client<Backend>`; name the type, or make the function generic over `B: svir::http::Backend` |

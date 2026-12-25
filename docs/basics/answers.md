@@ -84,6 +84,7 @@ can be moved into a task or kept in a struct. It also implements
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
 | `request_id` | `Option<String>` | The provider's [ID of the response](../errors#the-request-id), when it sent one |
+| `left_out` | `LeftOut` | The optional fields the server refused and the request [went without](../client/configuration#what-an-answer-went-without) |
 
 Act on `finish`:
 
@@ -215,7 +216,8 @@ fn report(done: &Completion) {
 ```
 
 - Usage is asked for by default. A server that does not report it leaves
-  `usage` as `None`; the answer is still complete. Never `unwrap` it.
+  `usage` as `None`; the answer is still complete. Never `unwrap` it. When the
+  server refused to be asked, `done.left_out.usage` is `true`.
 - `usage.total` and `usage.reasoning` are present only when the server sent
   them. svir reports what the server said; estimates are yours.
 - `usage.cache_read` and `usage.cache_write` are the tokens the server read

@@ -18,6 +18,21 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.5
+
+### Compiles, answers differently {/* #025-compiles-answers-differently */}
+
+- **One refused effort no longer turns off the rest.** After a model refused a
+  level, the client left out the effort and the asking for usage in every later
+  request, to every model. It leaves out that level for that model only, so a
+  request can carry an effort, and an answer its usage, where they were dropped.
+  [`left_out`](../client/configuration#what-an-answer-went-without) says when
+  one was.
+- **A rejected Chat Completions request may be sent three times**, where it was
+  sent twice: without the effort, and then without asking for usage too. A test
+  that scripts a `400` needs a reply for the third request, or
+  [`.lean_retry(false)`](../client/configuration#turning-it-off).
+
 ## 0.2.4
 
 ### Compiles, answers differently {/* #024-compiles-answers-differently */}

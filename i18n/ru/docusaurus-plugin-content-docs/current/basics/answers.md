@@ -84,6 +84,7 @@ async fn show(client: &Client, request: &Request) -> Result<Completion, Error> {
 | `usage` | `Option<Usage>` | Расход токенов, если сервер его сообщил |
 | `timing` | `Option<Timing>` | Когда пришли первый и последний видимые токены |
 | `request_id` | `Option<String>` | [ID ответа](../errors#the-request-id) у провайдера, если он его прислал |
+| `left_out` | `LeftOut` | Необязательные поля, которые сервер отверг и без которых [обошёлся запрос](../client/configuration#what-an-answer-went-without) |
 
 Действуйте по `finish`:
 
@@ -218,7 +219,8 @@ fn report(done: &Completion) {
 
 - Расход токенов запрашивается по умолчанию. Если сервер его не сообщает,
   `usage` остаётся `None`, а ответ всё равно полный. Никогда не делайте
-  `unwrap`.
+  `unwrap`. Если сервер отверг сам запрос расхода, `done.left_out.usage` равен
+  `true`.
 - `usage.total` и `usage.reasoning` есть, только если их прислал сервер. svir
   сообщает то, что сказал сервер; оценки — ваша забота.
 - `usage.cache_read` и `usage.cache_write` — токены, которые сервер прочитал из

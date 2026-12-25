@@ -137,15 +137,15 @@ fn think_hard(question: &str) -> Request {
 ```
 
 Some Chat Completions servers reject the `reasoning_effort` field outright. The
-client handles that for you: the request is sent again without the field, once,
-and the server is remembered. See
+client handles that for you: the request is sent again without the field, and
+the refusal is remembered. See
 [compatibility handling](../client/configuration#compatibility-handling).
 
 vLLM hands the effort to the model's chat template, which may name only some
-of the values: Qwen3.8's rejects `High` with `400`. The request is then sent
-without the optional fields, and the client stops sending them to that
-server, usage included. Pick an effort the template names. Code that records
-the effort it asked with can
+of the values: Qwen3.8's rejects `High` with `400`. The request is then
+answered at the template's default effort, `done.left_out.reasoning` is `true`,
+and the client stops sending `High` to that model. Pick an effort the template
+names. Code that records the effort it asked with can
 [turn that off](../client/configuration#turning-it-off) and have the `400`,
 whose message names the levels the template takes.
 

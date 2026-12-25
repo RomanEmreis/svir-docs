@@ -76,10 +76,12 @@ trait-объекты, поэтому его тип остаётся `Client`, к
 |---|---|---|
 | `debug` | `request` | `model`, `messages` |
 | `debug` | `response started` | `model`, `request_id`, `elapsed_ms` |
-| `info` | `answer complete` | `model`, `finish`, `request_id`, `input_tokens`, `output_tokens`, `elapsed_ms` |
+| `info` | `answer complete` | `model`, `finish`, `request_id`, `left_out`, `input_tokens`, `output_tokens`, `elapsed_ms` |
 | `warn` | `request failed`, `answer failed` | `model`, `kind`, `request_id`, `elapsed_ms` |
 
-`request_id` есть, когда сервер [его прислал](../errors#the-request-id).
+`request_id` есть, когда сервер [его прислал](../errors#the-request-id), а
+`left_out` — когда запрос
+[обошёлся](./configuration#what-an-answer-went-without) без необязательного поля.
 Слой никогда не записывает текст, рассуждения, аргументы инструментов или
 сообщения сервера, поэтому его безопасно держать включённым в production.
 

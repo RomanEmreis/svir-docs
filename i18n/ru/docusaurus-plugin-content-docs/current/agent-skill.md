@@ -106,7 +106,7 @@ OpenAI Responses API и Anthropic Messages API, потоком. Это запи�
 
 ```yaml
 metadata:
-  svir-version: "0.2.4"
+  svir-version: "0.2.5"
   msrv: "1.85"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
 ```

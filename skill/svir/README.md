@@ -4,7 +4,7 @@ A model-neutral [Agent Skill](https://agentskills.io/specification) for
 talking to LLMs from Rust with the
 [svir](https://github.com/RomanEmreis/svir) crate.
 
-Covers svir **0.2.4** (MSRV 1.85, edition 2024): OpenAI-compatible Chat
+Covers svir **0.2.5** (MSRV 1.85, edition 2024): OpenAI-compatible Chat
 Completions, the OpenAI Responses API, and the Anthropic Messages API,
 streamed.
 

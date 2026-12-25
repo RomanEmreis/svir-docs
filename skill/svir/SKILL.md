@@ -3,7 +3,7 @@ name: svir
 description: Talk to LLMs from Rust with the svir crate -- whole and streamed answers from OpenAI-compatible servers (LM Studio, llama.cpp, vLLM, mlx-lm, mlx-vlm, hosted endpoints), from the OpenAI Responses API (nothing stored on the server, encrypted reasoning sent back), and from the Anthropic Messages API (Claude, with signed thinking sent back), tool calling and the loop that feeds results back, a tool call required or forbidden, structured output (JSON to a schema, parsed into a type), image and file attachments, reasoning, typed errors, retries and timeouts as layers, relaying a model's event stream through a proxy, the Chat Completions, Responses, and Messages codecs on their own, and tests against a scripted model server. Use whenever Rust code depends on `svir`, whenever the task is to call a model, stream its answer, give it tools, get JSON out of it or relay its stream from Rust through an OpenAI-compatible endpoint, the OpenAI Responses API, or the Anthropic API, when upgrading svir, and when reviewing or debugging such code.
 license: MIT OR Apache-2.0
 metadata:
-  svir-version: "0.2.4"
+  svir-version: "0.2.5"
   msrv: "1.85"
   edition: "2024"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
@@ -20,7 +20,7 @@ servers need. Layers (middleware) and tool sets sit on top, opt-in. It is
 storage, and no MCP. Those are a few lines of the caller's code, and this
 skill shows them.
 
-**This skill describes svir 0.2.4, which speaks three wire APIs behind the same
+**This skill describes svir 0.2.5, which speaks three wire APIs behind the same
 types: OpenAI-compatible Chat Completions, the OpenAI Responses API, and the
 Anthropic Messages API, always streamed.** For a project on an older
 release, read `references/migration.md` first. Its shape is unlike the LLM SDKs most code was

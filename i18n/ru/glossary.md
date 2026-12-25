@@ -74,7 +74,8 @@
 | proxy | прокси | |
 | relay | ретрансляция | Передача байтов сервера дальше без изменений |
 | compatibility handling | обработка совместимости | Запоминание полей, которые сервер отвергает |
-| lean retry | повтор без необязательных полей | Вторая попытка обработки совместимости; `ClientBuilder::lean_retry` |
+| lean retry | повтор без необязательных полей | Следующие попытки обработки совместимости; `ClientBuilder::lean_retry` |
+| left out | опущенное поле | Поле, которое запрос задал, а клиент не отправил; `Completion::left_out` |
 | crypto provider | криптопровайдер | ring или aws-lc-rs |
 | post-quantum key exchange | постквантовый обмен ключами | `X25519MLKEM768`; есть у `tls-aws-lc` |
 | feature (Cargo) | фича | Фича Cargo: `client`, `tls-ring`, `schemars`… |

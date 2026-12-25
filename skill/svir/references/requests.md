@@ -169,11 +169,12 @@ takes: which levels a model takes is the model's.
 | `Low` to `Max` | `"low"` ... `"max"` | the same names; no summary asked for | adaptive thinking with a summarized display, at `output_config.effort` |
 
 A Chat Completions server that rejects the field is handled by the client: the request is sent
-again without it, once, and the server is remembered. No code is needed for
+again without it, and the refusal is remembered. No code is needed for
 that. vLLM hands the effort to the model's chat template, which may name only
-some values (Qwen3.8's rejects `High` with a 400); the client then stops
-sending the optional fields to that server, usage included. Use an effort the
-template names. Code that records the effort it asked with turns the retry
+some values (Qwen3.8's rejects `High` with a 400); the answer then comes at the
+template's default effort, `done.left_out.reasoning` is `true`, and the client
+stops sending `High` to that model (svir 0.2.5; before, every optional field
+to that server). Use an effort the template names. Code that records the effort it asked with turns the retry
 off with `ClientBuilder::lean_retry(false)` (svir 0.1.7): the rejection is
 then `Unsupported`, and `server_message()` names the levels the template
 takes. See `client.md`.
