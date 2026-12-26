@@ -183,6 +183,8 @@ fn explain(error: &Error) -> String {
 | `Unsupported`: "the Messages API needs max_tokens" | Set `max_tokens` on the request; the Messages API requires it |
 | `Unsupported`: "the Messages API has no minimal effort" | Use `Effort::Low` |
 | `Unsupported`: "the Messages API takes a JSON answer only with a schema" | Give a `Schema` in place of `ResponseFormat::Json` |
+| `Unsupported`, detail "HTTP 400", on a request with a `Message::system` (svir 0.2.6) | The server does not take a system message there, or the model takes none inside the conversation. The system prompt itself is `Request::system(..)`, not a first message; see `requests.md` |
+| `Unsupported`: "a system message carries only text" | An image, a file, or another part in a `Message::system`. Put it in a user message |
 | `Unsupported`, detail "HTTP 400", from the Messages API, naming `temperature` | Hosted Claude models take no `temperature` on API version `2026-10-21`. Leave it unset |
 | `Unsupported`, detail "HTTP 400", from the Messages API: "thinking.type.disabled is not supported" | The model cannot turn thinking off. Use a low effort in place of `Effort::Off` |
 | `Unsupported`, detail "HTTP 400", from the Messages API: "Invalid signature in thinking block" | An assistant turn was rebuilt by hand, or an earlier message was edited. Put the `Completion` back with `request.assistant(done)` and keep the history append-only |
@@ -195,6 +197,7 @@ fn explain(error: &Error) -> String {
 | `Attachment`: "a text file is not the escaped length it declares" | `TextFile::escaped_len` declared a length the file does not have, or the file changed and kept its size. Measure the whole file with `svir::body::escaped_len` |
 | `Attachment`: "the file changed size after the body was built", or "the file changed after the body was built" | The file was written to between measuring and sending. On svir 0.2.1 and older these and a wrong declared length were one message: "an attachment changed after the body was built, or is not the length it declares" |
 | `ResponseLimit` | A response over 64 MiB, an event over 256 KiB, or more than 64 tool calls. Raise `Limits` if that is expected |
+| `usage.cache_read` stays 0 on the Messages API | Nothing asked for caching (svir 0.2.6), the prompt is under the model's minimum, its beginning changed between the requests, or the cache expired; see `anthropic.md` |
 | `done.usage` is `None` | The server does not report usage, or refused to be asked for it: `done.left_out.usage` is then `true` (svir 0.2.5) |
 | An `Effort` changes nothing, and `done.left_out.reasoning` is `true` | The model refused that level, and was asked without it: on vLLM the chat template names the levels, and Qwen3.8's has no `High`. Use an effort it takes |
 | Every `Effort` stops changing anything, and `done.usage` is `None` | svir 0.2.4 or earlier: after one refused level the client drops the effort and usage for every model. `cargo update -p svir`, or use an effort the server takes and a new client |
@@ -220,7 +223,7 @@ fn explain(error: &Error) -> String {
 
 | The compiler says | Cause |
 |---|---|
-| No variant `System` on `Role` | The system prompt is `Request::system(..)` |
+| No variant `System` on `Role`, no `Message::system`, no method `cache` or `cache_system` | The lock file is on svir 0.2.5 or earlier: `cargo update -p svir`. The system prompt itself is `Request::system(..)`, on any version |
 | Cannot create a non-exhaustive struct with a struct expression | Use the constructor: `Request::new`, `Tool::new`, `ToolResult::new`, `ToolResult::error`, `Schema::new`, `Usage::new` |
 | Non-exhaustive patterns on `Event`, `ErrorKind`, `FinishReason`, `Part`, `ToolChoice`, `ResponseFormat` | Add a wildcard arm |
 | Use of moved value: `request` | The builder takes `self`. Write `request = request.user(..)`, and pass `&request` to `complete` and `stream` |
@@ -231,7 +234,7 @@ fn explain(error: &Error) -> String {
 | The trait `JsonSchema` is not implemented | The caller's `schemars` is not version 1, so its derive is a different trait |
 | Cannot find `Trace` in `svir::layer` | Enable the `tracing` feature |
 | Cannot find `Client` in `svir` | `default-features = false` turned the `client` feature off |
-| `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| `Cache`, `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::Cache`, `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
 | No field or method `left_out` | The lock file is on svir 0.2.4 or earlier: `cargo update -p svir` |
 | No method `request_id`, `jitter`, or `with_retryable` | The lock file is on svir 0.2.2 or earlier: `cargo update -p svir` |
 | Cannot find `testing` in `svir`, or `MockServer` not found | Enable the `testing` feature (svir 0.2.2), under `[dev-dependencies]` |

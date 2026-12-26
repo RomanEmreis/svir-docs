@@ -15,9 +15,10 @@
 | delta | дельта | Кусок ответа в потоке |
 | conversation | диалог | История сообщений в запросе |
 | system prompt | системный промпт | |
+| system message | системное сообщение | Указание внутри диалога; `Message::system`. Не путать с системным промптом |
 | message | сообщение | |
 | part | часть | Часть сообщения: текст, изображение, файл… |
-| role | роль | `User`, `Assistant`, `Tool` |
+| role | роль | `User`, `Assistant`, `Tool`, `System` |
 | attachment | вложение | `Image`, `TextFile` |
 | escaped length | длина после экранирования | Длина текста, экранированного в JSON-строку; `TextFile::escaped_len` |
 | reasoning | рассуждения | Ход мысли модели (reasoning) |
@@ -33,6 +34,7 @@
 | chat template | шаблон чата | Шаблон модели, который собирает промпт из сообщений |
 | usage | расход токенов | `Usage` |
 | prompt cache | кэш промпта | Токены, прочитанные из него и записанные в него: `Usage::cache_read`, `Usage::cache_write` |
+| cache mark | метка кэша | Просьба к Messages API кэшировать промпт до этого места; `Cache` |
 | finish reason | причина завершения | `FinishReason` |
 | refusal | отказ | Отказ модели отвечать; `FinishReason::Refusal` |
 | content filter | контент-фильтр | `ErrorKind::ContentFilter`, `FinishReason::ContentFilter` |

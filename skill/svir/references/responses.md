@@ -70,6 +70,7 @@ fn local() -> Result<Client, Error> {
 | | Responses API |
 |---|---|
 | `system(..)` | `instructions` |
+| `Message::system(..)` | A message item with the role `system`, in its place (svir 0.2.6) |
 | `max_tokens(n)` | `max_output_tokens`; optional. OpenAI rejects fewer than 16 with 400 |
 | Parts | One `input` item per user message, its parts in order: text and text files as `input_text`, an image as `input_image` with a data URL |
 | Tool results | A `function_call_output` item each; a failed one gets the `error: ` prefix, as in Chat Completions |
@@ -79,6 +80,7 @@ fn local() -> Result<Client, Error> {
 | `response_format(..)` | `text.format`: `{type: "json_schema", name, schema}` (with `strict` only when set), or `{type: "json_object"}` for `Json` |
 | `temperature(..)` | Sent as set |
 | `send_reasoning(..)`, `include_usage(..)` | Not read: Responses reasoning always goes back, usage is always reported |
+| `cache(..)`, `cache_system(..)`, `Message::cache(..)` | Not read: the API caches on its own |
 
 The conversation goes back whole with every request. What needs state on the
 server is out of scope: `previous_response_id`, `conversation`, `background`,

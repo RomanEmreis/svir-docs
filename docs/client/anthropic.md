@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Anthropic Messages
-description: Client::anthropic(), and what differs from Chat Completions - max_tokens, effort as adaptive thinking, and signed thinking sent back.
+description: Client::anthropic(), and what differs from Chat Completions - max_tokens, effort as adaptive thinking, signed thinking sent back, and prompt caching on request.
 ---
 
 # Anthropic Messages
@@ -66,6 +66,7 @@ fn local() -> Result<Client, Error> {
 |---|---|
 | `max_tokens` | Required: a request without it is `Unsupported` before anything is sent |
 | `system(..)` | The top-level `system` field |
+| `Message::system(..)` | A `system` message in its place. The API takes it after a user message or tool results, and last or before the model's answer; anywhere else is a `400`. Only newer models take it: Opus 4.8, Sonnet 5.5, Haiku 5.5, and later, and Fable |
 | Parts | Each a block of its own, in the order given: text, an image as base64, a text file as text wrapped with its name |
 | Tools | Name, description, and schema, with `strict` for a [strict tool](../basics/tools#strict-tools) |
 | Tool results | A user message of `tool_result` blocks, with `is_error` for a failed one |
@@ -73,6 +74,7 @@ fn local() -> Result<Client, Error> {
 | `tool_choice(..)` | `none`, `any` for `Required`, or one tool by name; the newest models refuse the last two. See [Tools](../basics/tools#requiring-or-forbidding-a-call) |
 | `response_format(..)` | A schema only, in `output_config.format`. See [Structured output](../basics/structured-output) |
 | `temperature(..)` | Sent as set. API version `2026-10-21` rejects it on hosted models; a compatible server may take it |
+| `cache(..)`, `cache_system(..)`, `Message::cache(..)` | `cache_control`; see [Prompt caching](#prompt-caching) |
 
 Messages of one role in a row are joined into one, as a tool message and the
 user message after it are.
@@ -117,6 +119,57 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 - Reasoning from Chat Completions, or split out of `<think>` tags, is never
   sent to the Messages API.
 
+## Prompt caching
+
+The Messages API caches only what a request asks it to, and otherwise bills a
+long prompt in full on every turn. Three marks ask for it:
+
+| Mark | What is cached | When |
+|---|---|---|
+| `Request::cache(..)` | The whole request | A conversation: its next request begins with all of this one |
+| `Request::cache_system(..)` | The tools and the system prompt | Conversations that share them |
+| `Message::cache(..)` | Everything up to the end of that message | A long document that later requests ask about again |
+
+```rust
+use svir::Cache;
+use svir::prelude::*;
+
+fn request(rules: &str, question: &str) -> Request {
+    Request::new("claude-opus-5-5")
+        .max_tokens(16_000)
+        .system(rules)
+        // Shared by every conversation.
+        .cache_system(Cache::Long)
+        .user(question)
+        // This conversation: set once, it covers each turn added later.
+        .cache(Cache::Short)
+}
+```
+
+`Cache::Short` keeps the prompt for 5 minutes from its last use, and
+`Cache::Long` for an hour. Writing to the cache costs more than plain input, and
+more for the hour; reading from it costs far less. `usage.cache_write` and
+`usage.cache_read` say what each request wrote and read.
+
+- **A cached prompt is read only while its beginning stays the same**: the tools,
+  then the system prompt, then the messages. For a new instruction midway, add a
+  [system message](../basics/conversations#an-instruction-midway) rather than
+  change the system prompt.
+- **Mark where the part that stays ends.** A request that ends in something new
+  each time, such as another question about the same document, needs the mark on
+  the document's message, not on the request.
+- **A short prompt is not cached**, and no error says so: `cache_write` and
+  `cache_read` are both 0. The minimum is the model's, from 512 to 4096 tokens.
+- **The API looks back 20 blocks** from a mark for what an earlier request wrote.
+  A turn that adds more, such as one with many tool calls, needs a mark on a
+  message in between.
+- **The API's limits are a `400`**: at most four marks in a request, and those of
+  an hour before those of 5 minutes.
+
+The marks are for this API alone. The OpenAI APIs and local servers cache on
+their own, and svir sends them nothing for a mark, so one request serves all
+three.
+
 ## The answer
 
 | Stop reason | `FinishReason` |
@@ -129,10 +182,9 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `pause_turn`, or one svir does not know | `Unsupported` |
 
 `Usage::input` counts the whole prompt, the tokens the cache read and wrote
-included, and `cache_read` and `cache_write` say how many those were. svir does
-not ask for caching itself. `output` is the API's running total, and `reasoning` its thinking
-tokens when it reports them. The rest of [Reading an answer](../basics/answers)
-holds as it is.
+included, and `cache_read` and `cache_write` say how many those were. `output` is
+the API's running total, and `reasoning` its thinking tokens when it reports
+them. The rest of [Reading an answer](../basics/answers) holds as it is.
 
 ## Errors
 
@@ -140,7 +192,7 @@ holds as it is.
 |---|---|
 | `529`, `overloaded_error` | `Transport`, retryable |
 | `400`, "prompt is too long" | `ContextOverflow` |
-| `400` for a field the model does not take: `temperature`, thinking turned off, a forced tool on the newest models | `Unsupported`, with the API's words in `server_message()` |
+| `400` for a field the model does not take: `temperature`, thinking turned off, a forced tool on the newest models, a system message on the older ones | `Unsupported`, with the API's words in `server_message()` |
 | An `error` event after the stream began | `Server`, or `ContextOverflow` when it says so |
 
 The others map as for any server; see [Errors](../errors).
@@ -155,6 +207,8 @@ LM Studio does there, as observed:
   signature, so a tool loop completes.
 - It ignores a named tool choice and a response format there: the model
   answers as it likes.
+- It caches on its own, and takes a cache mark without an error. A system
+  message inside the conversation is joined with the system prompt.
 - With a model whose format it does not parse, the reasoning, the model's
   markers, and its tool calls arrive as plain text, on Chat Completions as
   well.

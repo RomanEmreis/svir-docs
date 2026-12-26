@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Conversations
-description: The request is the conversation. Keeping history, sending reasoning back, storing and restoring.
+description: The request is the conversation. Keeping history, an instruction midway, sending reasoning back, storing and restoring.
 ---
 
 # Conversations
@@ -57,6 +57,36 @@ had no tools, and wrong for a live one.
 - Build one `Client` per server and clone it freely. Many conversations can
   share it: it holds connections, not chats.
 
+## An instruction midway
+
+The system prompt stands at the start of the request. To instruct the model
+later in the conversation, add a system message where the instruction begins to
+apply:
+
+```rust
+use svir::prelude::*;
+
+fn in_french(request: Request, question: &str) -> Request {
+    request
+        .user(question)
+        .message(Message::system("From now on, answer in French."))
+}
+```
+
+- **It leaves what came before as it was.** A change to `Request::system`
+  changes the start of the request, and the server's prompt cache no longer
+  matches it.
+- **The model takes it as the application's word.** Text from elsewhere, such as
+  a web page or a tool's output, does not belong in it.
+- **It carries text alone.** Another part in it is `ErrorKind::Unsupported`
+  before anything is sent.
+- **Where it may stand is the server's to say**, and one that does not take it
+  there answers with a `400`. OpenAI takes it anywhere, and the
+  [Messages API](../client/anthropic#what-a-request-says) in some places and on
+  its newer models. On a local server the model's chat template decides, and
+  some take a system message only first. LM Studio joins all of them into one
+  with the system prompt.
+
 ## Sending reasoning back
 
 Each wire API takes back only its own reasoning:
@@ -106,6 +136,6 @@ An attachment given as a path is stored as the path, and one given as bytes is
 stored as base64. A stored path has to exist again when the request is sent.
 
 To rebuild a conversation from your own storage instead, use the
-constructors: `Message::user(..)`, `Message::assistant(..)`, and
-`Message::tool_result(..)`. Public data types are `#[non_exhaustive]`, so they
+constructors: `Message::user(..)`, `Message::assistant(..)`,
+`Message::system(..)`, and `Message::tool_result(..)`. Public data types are `#[non_exhaustive]`, so they
 cannot be built with struct literals.

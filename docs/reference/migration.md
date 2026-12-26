@@ -18,6 +18,15 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.6
+
+### Compiles, answers differently {/* #026-compiles-answers-differently */}
+
+- **An older svir cannot read a conversation that has a system message.**
+  Conversations stored before read as they did. If several programs share a
+  store, upgrade all of them before one writes a
+  [`Message::system`](../basics/conversations#an-instruction-midway).
+
 ## 0.2.5
 
 ### Compiles, answers differently {/* #025-compiles-answers-differently */}

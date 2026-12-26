@@ -1,7 +1,7 @@
 # Migration
 
 What changes between svir releases: for a project locked on an older one, and
-for an upgrade. The rest of this skill describes svir 0.2.5.
+for an upgrade. The rest of this skill describes svir 0.2.6.
 
 ## Contents
 
@@ -17,6 +17,7 @@ after it:
 
 | Locked on | What it lacks, or does differently |
 |---|---|
+| 0.2.5 | No `Role::System` or `Message::system`, no `Cache`, `Request::cache`, `Request::cache_system`, or `Message::cache`: the Messages API caches nothing. Cannot read a stored conversation that has a system message |
 | 0.2.4 | No `left_out` on `Completion`, `EventStream`, or `RawStream`. After one 400 or 422 to an optional field, the client leaves out both the effort and the asking for usage, for every model and level |
 | 0.2.3 | No `Tool::strict` or `Tool::of`, no `Usage::cache_read` or `cache_write`, no `FinishReason::SchemaMismatch`: such an answer is the error `Unsupported`, its usage lost. A Messages refusal with tool calls is `Protocol`. The Responses API makes tool schemas strict where it can, optional arguments required |
 | 0.2.2 | No `request_id` on `Error`, `Completion`, `EventStream`, or `RawStream`, no `Retry::jitter`, no `Error::with_retryable`. `x-should-retry` and `retry-after-ms` are ignored, a 409 is `Unsupported`, and `Retry` waits exactly its backoff |
@@ -68,6 +69,9 @@ Each 0.2 release is drop-in for code, with these changes in behavior:
   rejected Chat Completions request may be sent three times, where it was
   twice: a test that scripts a 400 needs a reply for the third request, or
   `.lean_retry(false)`.
+- **0.2.6**: an older svir cannot read a stored conversation that has a system
+  message. If several programs share a store, upgrade all of them before one
+  writes a `Message::system`.
 
 ## Upgrading to 0.2
 

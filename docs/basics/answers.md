@@ -223,7 +223,9 @@ fn report(done: &Completion) {
 - `usage.cache_read` and `usage.cache_write` are the tokens the server read
   from its prompt cache and wrote to it. Both are within `usage.input`, which
   is the whole prompt on every API: do not add them to it. `Some(0)` is a zero
-  the server reported, and `None` a count it did not send.
+  the server reported, and `None` a count it did not send. The Messages API
+  caches only what a request asks it to; see
+  [Prompt caching](../client/anthropic#prompt-caching).
 - `tokens_per_second()` runs from the first visible token to the last, so the
   wait before the first token does not drag it down. It is `None` for a single
   token or a window under 50 ms: there is no honest rate then.

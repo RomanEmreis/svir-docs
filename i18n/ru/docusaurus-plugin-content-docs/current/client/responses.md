@@ -64,6 +64,7 @@ fn local() -> Result<Client, Error> {
 | | Responses API |
 |---|---|
 | `system(..)` | Поле `instructions` |
+| `Message::system(..)` | Элемент-сообщение с ролью `system` на своём месте |
 | `max_tokens(n)` | `max_output_tokens`. Меньше 16 OpenAI отвергает с `400` |
 | Части | Один элемент `input` на сообщение пользователя, его части в заданном порядке: текст и текстовые файлы как `input_text`, изображение как `input_image` с data URL |
 | Результаты инструментов | По элементу `function_call_output` на каждый, с `error: ` перед неудачным, потому что у API нет для этого поля |
@@ -73,6 +74,7 @@ fn local() -> Result<Client, Error> {
 | `response_format(..)` | `text.format`: схема или `json_object` для JSON. См. [Структурированный вывод](../basics/structured-output) |
 | `temperature(..)` | Отправляется как задано |
 | `include_usage(..)` | Ничего: API всегда сообщает расход токенов |
+| `cache(..)`, `cache_system(..)`, `Message::cache(..)` | Ничего: API кэширует сам |
 
 Диалог уходит целиком с каждым запросом, как и в других API. То, чему нужно
 состояние на сервере, остаётся за рамками: `previous_response_id`, диалоги на
