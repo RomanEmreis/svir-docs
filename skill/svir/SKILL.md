@@ -1,9 +1,9 @@
 ---
 name: svir
-description: Talk to LLMs from Rust with the svir crate -- whole and streamed answers from OpenAI-compatible servers (LM Studio, llama.cpp, vLLM, mlx-lm, mlx-vlm, hosted endpoints), from the OpenAI Responses API (nothing stored on the server, encrypted reasoning sent back), and from the Anthropic Messages API (Claude, with signed thinking sent back), tool calling and the loop that feeds results back, a tool call required or forbidden, structured output (JSON to a schema, parsed into a type), image and file attachments, reasoning, typed errors, retries and timeouts as layers, relaying a model's event stream through a proxy, the Chat Completions, Responses, and Messages codecs on their own, and tests against a scripted model server. Use whenever Rust code depends on `svir`, whenever the task is to call a model, stream its answer, give it tools, get JSON out of it or relay its stream from Rust through an OpenAI-compatible endpoint, the OpenAI Responses API, or the Anthropic API, when upgrading svir, and when reviewing or debugging such code.
+description: Talk to LLMs from Rust with the svir crate -- whole and streamed answers from OpenAI-compatible servers (LM Studio, llama.cpp, vLLM, mlx-lm, mlx-vlm, hosted endpoints), from the OpenAI Responses API (nothing stored, encrypted reasoning sent back), and from the Anthropic Messages API (Claude: signed thinking sent back, prompt caching), tool calling and its loop, a tool call required or forbidden, structured output (JSON to a schema, parsed into a type), image and file attachments, reasoning, typed errors, retries and timeouts as layers, relaying a model's event stream through a proxy, the Chat Completions, Responses, and Messages codecs on their own, and tests against a scripted model server. Use whenever Rust code depends on `svir`, whenever the task is to call a model, stream its answer, give it tools, get JSON out of it or relay its stream from Rust through an OpenAI-compatible endpoint, the OpenAI Responses API, or the Anthropic API, when upgrading svir, and when reviewing or debugging such code.
 license: MIT OR Apache-2.0
 metadata:
-  svir-version: "0.2.5"
+  svir-version: "0.2.6"
   msrv: "1.85"
   edition: "2024"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
@@ -20,15 +20,15 @@ servers need. Layers (middleware) and tool sets sit on top, opt-in. It is
 storage, and no MCP. Those are a few lines of the caller's code, and this
 skill shows them.
 
-**This skill describes svir 0.2.5, which speaks three wire APIs behind the same
+**This skill describes svir 0.2.6, which speaks three wire APIs behind the same
 types: OpenAI-compatible Chat Completions, the OpenAI Responses API, and the
 Anthropic Messages API, always streamed.** For a project on an older
 release, read `references/migration.md` first. Its shape is unlike the LLM SDKs most code was
 written against. The conversation is the request, the system prompt is a field,
 the answer is one stream whose last item is the whole answer, and an error is a
-kind to match on. Code written from habit -- a `system` role message,
-`choices[0].delta.content`, a client that remembers the chat -- does not
-compile here, or compiles and loses tool calls. The
+kind to match on. Code written from habit -- the system prompt as the first
+message, `choices[0].delta.content`, a client that remembers the chat -- does
+not compile here, or compiles and is rejected or loses tool calls. The
 [Non-negotiables](#non-negotiables) are the places where that happens. Read
 them before writing code.
 
@@ -52,7 +52,7 @@ In an existing project, read `Cargo.toml` first:
 | `features = ["schemars"]` | `Tools::add` and `Tool::of`, which derive a tool's input schema from its argument type, and `Schema::of`, which derives an answer's schema from a type |
 | `features = ["tracing"]` | The `Trace` layer |
 | `features = ["testing"]`, under `[dev-dependencies]` | `svir::testing`: a scripted model server for tests. Read `references/client.md` |
-| A lock file on 0.2.0 to 0.2.3 | No strict tools, no cached tokens in `Usage`, no `FinishReason::SchemaMismatch`; before 0.2.3 also no request IDs, no `Retry::jitter`; before 0.2.2 also no Responses API, no `svir::testing`, no `error.part()`. Read `references/migration.md` |
+| A lock file on 0.2.0 to 0.2.5 | No prompt caching, no `Message::system`; before 0.2.5 also no `left_out`; before 0.2.4 also no strict tools, no cached tokens in `Usage`, no `FinishReason::SchemaMismatch`; before 0.2.3 also no request IDs, no `Retry::jitter`; before 0.2.2 also no Responses API, no `svir::testing`, no `error.part()`. Read `references/migration.md` |
 | `default-features = false` | Types and the codecs only: no `Client`, no `EventStream`, no layers, no attachments read from disk. Read `references/codec.md` |
 
 What else the caller's crate needs, and when:
@@ -78,12 +78,12 @@ Each file is self-contained; load only what the task calls for.
 
 | The task | Read |
 |---|---|
-| Building a request: the system prompt, messages, images and text files, reasoning effort, sampling, an answer as JSON to a schema, keeping a conversation | `references/requests.md` |
+| Building a request: the system prompt, messages, images and text files, reasoning effort, sampling, an answer as JSON to a schema, keeping a conversation, an instruction midway | `references/requests.md` |
 | Reading an answer: events, the completion and its finish reasons (a refusal among them), reasoning, usage and speed, cancelling, strict and lenient decoding, limits | `references/streaming.md` |
 | Tools: describing them, the `Tools` registry, typed arguments, the loop, requiring or forbidding a call, a `Toolbox` of one's own | `references/tools.md` |
 | The client: base URL, API keys, a gateway's extra headers, timeouts, retries and other layers, TLS, a custom HTTP backend, listing models, tests with `svir::testing` | `references/client.md` |
 | The OpenAI Responses API: `Client::openai_responses(url)`, nothing stored on the server, encrypted reasoning sent back, function tools only, how it ends, its errors | `references/responses.md` |
-| The Anthropic Messages API: `Client::anthropic()`, `max_tokens`, effort as adaptive thinking, thinking sent back, stop reasons, its errors | `references/anthropic.md` |
+| The Anthropic Messages API: `Client::anthropic()`, `max_tokens`, effort as adaptive thinking, thinking sent back, prompt caching, stop reasons, its errors | `references/anthropic.md` |
 | A proxy that relays the stream; svir under another HTTP stack; `Encoder` and `Decoder` alone | `references/codec.md` |
 | An error kind, a failure to explain, a compile error on code that "should work" | `references/errors.md` |
 | A project on an older svir, or an upgrade | `references/migration.md` |
@@ -196,9 +196,10 @@ hand sends the prefix twice, or leaves `is_error` unset.
 Each one is a place where habit from another SDK produces code that does not
 compile, or compiles and misbehaves.
 
-1. **The system prompt is `Request::system(..)`, not a message.** `Role` is
-   `User`, `Assistant`, or `Tool`. There is no system role, because each wire
-   API puts the prompt somewhere else.
+1. **The system prompt is `Request::system(..)`, not a message.** Each wire
+   API puts it somewhere else. `Message::system(..)` (svir 0.2.6) is for an
+   instruction given midway: as the first message, the Messages API rejects
+   it with a 400.
 
 2. **`Event::Completed` is the last item and carries the whole answer.** Text,
    reasoning, tool calls, usage, and timing are all in its `Completion`. Do

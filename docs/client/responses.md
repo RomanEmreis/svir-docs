@@ -64,6 +64,7 @@ fn local() -> Result<Client, Error> {
 | | Responses API |
 |---|---|
 | `system(..)` | The `instructions` field |
+| `Message::system(..)` | A message item with the role `system`, in its place |
 | `max_tokens(n)` | `max_output_tokens`. OpenAI rejects fewer than 16 with `400` |
 | Parts | One `input` item per user message, its parts in the order given: text and text files as `input_text`, an image as `input_image` with a data URL |
 | Tool results | A `function_call_output` item each, with `error: ` before a failed one, as the API has no field for it |
@@ -73,6 +74,7 @@ fn local() -> Result<Client, Error> {
 | `response_format(..)` | `text.format`: a schema, or `json_object` for JSON. See [Structured output](../basics/structured-output) |
 | `temperature(..)` | Sent as set |
 | `include_usage(..)` | Nothing: the API always reports usage |
+| `cache(..)`, `cache_system(..)`, `Message::cache(..)` | Nothing: the API caches on its own |
 
 The conversation goes back whole with each request, as for the other APIs.
 What needs state on the server stays out: `previous_response_id`,

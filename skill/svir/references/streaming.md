@@ -223,7 +223,8 @@ fn report(done: &Completion) {
 * `usage.cache_read` and `usage.cache_write` (svir 0.2.4) are the tokens read
   from the server's prompt cache and written to it, from all three wire APIs.
   Both are within `usage.input`, the whole prompt: never add them to it.
-  `Some(0)` is a reported zero, `None` a count the server did not send.
+  `Some(0)` is a reported zero, `None` a count the server did not send. The
+  Messages API caches only what a request asks it to; see `anthropic.md`.
 * `tokens_per_second()` runs from the first visible token to the last, so the
   wait before the first token does not drag it down. It is `None` for a
   single token or a window under 50 ms: there is no honest rate then.

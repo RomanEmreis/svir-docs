@@ -12,6 +12,7 @@ conversation so far.
 - [Reasoning effort](#reasoning-effort)
 - [Structured output](#structured-output)
 - [A conversation](#a-conversation)
+- [An instruction midway](#an-instruction-midway)
 - [Storing and restoring](#storing-and-restoring)
 - [What a request cannot say](#what-a-request-cannot-say)
 
@@ -32,6 +33,7 @@ returns it.
 | `tool_choice(choice)` | Whether the model may or must call a tool; see `tools.md` |
 | `response_format(format)` | The answer as JSON, or as JSON that matches a schema; see [Structured output](#structured-output) |
 | `reasoning(effort)` | How much the model should reason |
+| `cache(lifetime)` / `cache_system(lifetime)` | Asks the Messages API to cache the whole request, or the tools and the system prompt (svir 0.2.6). Nothing is sent to the other APIs, which cache on their own; see `anthropic.md` |
 | `max_tokens(n)` | The most tokens to generate. On most servers reasoning counts toward it. **The Messages API requires it** |
 | `temperature(t)` | Sampling temperature |
 | `include_usage(bool)` | Overrides the client's default (on) of asking for token counts. Chat Completions only |
@@ -82,7 +84,9 @@ fn messages() -> Request {
 | `Message::user(text)` | A user turn. Empty text adds no part, so `Message::user("")` followed by images carries only the images |
 | `Message::assistant(text)` | A model turn rebuilt from stored text; for a live answer use `request.assistant(done)` |
 | `Message::tool_result(result)` | One tool result |
+| `Message::system(text)` | An instruction inside the conversation (svir 0.2.6), not the system prompt; see [An instruction midway](#an-instruction-midway) |
 | `.with(part)` | Adds a part: a `&str`, a `String`, an `Image`, a `TextFile`, a `ToolCall`, a `ToolResult`, a `Reasoning` |
+| `.cache(lifetime)` | Asks the Messages API to cache everything up to the end of this message (svir 0.2.6); see `anthropic.md` |
 
 Which parts a role may carry is checked when the request is sent, and a
 violation is `ErrorKind::Unsupported`. Nothing is dropped silently.
@@ -92,6 +96,7 @@ violation is `ErrorKind::Unsupported`. Nothing is dropped silently.
 | `User` | Text, images, text files |
 | `Assistant` | Text, reasoning, tool calls |
 | `Tool` | Tool results only |
+| `System` | Text only |
 
 ## Attachments
 
@@ -318,6 +323,33 @@ async fn converse(client: &Client, lines: Vec<String>) -> Result<(), Error> {
   caller's policy; a request that no longer fits fails with
   `ErrorKind::ContextOverflow`.
 
+## An instruction midway
+
+To instruct the model later in the conversation, add a system message where
+the instruction begins to apply (svir 0.2.6):
+
+```rust
+use svir::prelude::*;
+
+fn in_french(request: Request, question: &str) -> Request {
+    request
+        .user(question)
+        .message(Message::system("From now on, answer in French."))
+}
+```
+
+* It leaves what came before as it was. A change to `Request::system` changes
+  the start of the request, and the server's prompt cache no longer matches.
+* The model takes it as the application's word: never put text from elsewhere,
+  such as a web page or a tool's output, in it.
+* It carries text alone; another part is `Unsupported` before anything is sent.
+* Where it may stand is the server's to say, and one that does not take it
+  there answers 400 (`Unsupported`). OpenAI takes it anywhere. The Messages API
+  takes it after a user message or tool results, and last or before the model's
+  answer, on newer models. On a local server the chat template decides, and
+  some take a system message only first; LM Studio joins all of them into one
+  with the system prompt.
+
 ## Storing and restoring
 
 `Request`, `Message`, `Part`, `Completion`, and the rest of the public data
@@ -335,7 +367,8 @@ fn roundtrip(request: &Request) -> Result<Request, serde_json::Error> {
 ```
 
 An attachment given as a path is stored as the path, and one given as bytes
-as base64. A stored path has to exist again when the request is sent.
+as base64. A stored path has to exist again when the request is sent. An svir
+older than 0.2.6 cannot read a conversation that has a system message.
 
 ## What a request cannot say
 

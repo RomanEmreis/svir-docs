@@ -106,7 +106,8 @@ The core is the protocol:
 
 - **Types**: messages with text, image, and file parts; tool descriptors,
   calls, and results; a tool call required or forbidden; an answer as JSON, or
-  JSON to a schema; usage; finish reasons; one typed error.
+  JSON to a schema; prompt caching where an API has to be asked for it; usage;
+  finish reasons; one typed error.
 - **Encoder**: the request body, streamed from disk with attachments, with an
   exact `Content-Length` known before the first byte. That length is also the
   estimate that refuses a request too long for the context, with each image

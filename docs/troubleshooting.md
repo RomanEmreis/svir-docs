@@ -43,6 +43,8 @@ What a symptom usually means. For what each error kind is, see
 | `Unsupported`: "the Messages API takes a JSON answer only with a schema" | `ResponseFormat::Json` has no Messages layout. Give a `Schema` |
 | `Unsupported`, detail "HTTP 400", from the Messages API: "temperature" | API version `2026-10-21` takes no `temperature` on hosted models. Leave it unset |
 | `Unsupported`, detail "HTTP 400", from the Messages API: "thinking.type.disabled is not supported" | The model cannot turn thinking off. Use a low effort instead of `Effort::Off` |
+| `Unsupported`, detail "HTTP 400", on a request with a `Message::system` | The server does not take a system message there, or the model takes none inside the conversation; see [An instruction midway](./basics/conversations#an-instruction-midway). The system prompt itself is `Request::system(..)`, not a first message |
+| `Unsupported`: "a system message carries only text" | An image, a file, or another part in a `Message::system`. Put it in a user message |
 | `ContextOverflow` from the server | The conversation outgrew the context. Some servers say it inside a `200` stream; svir reports both the same way |
 | `ContextOverflow` from mlx-vlm on every request | The server's `--max-tokens` counts toward its context limit (`MAX_KV_SIZE`) when a request sets no `max_tokens`. Set `max_tokens`, or start the server with a lower `--max-tokens` |
 | `Unsupported`: "a tool call is required, and the request offers no tools" | `ToolChoice::Required` on a request with no tools. Add them with `.tool(..)` or `.tools(&toolbox)` |
@@ -74,6 +76,7 @@ What a symptom usually means. For what each error kind is, see
 | Symptom | Usual cause |
 |---|---|
 | `done.usage` is `None` | The server does not report usage, or refused to be asked for it: `done.left_out.usage` is then `true` |
+| `usage.cache_read` stays 0 on the Messages API | Nothing asked for caching, the prompt is under the model's minimum, its beginning changed between the requests, or the cache expired; see [Prompt caching](./client/anthropic#prompt-caching) |
 | An `Effort` changes nothing, and `done.left_out.reasoning` is `true` | The model refused that level, and was asked without it: on vLLM the chat template names the levels, and Qwen3.8's has no `High`. Use an effort it takes. With `.lean_retry(false)` the `400` is the error instead, and its message names the levels |
 | `done.text` starts with blank lines | The server left them after the reasoning. Trim for display |
 | `done.text` holds the reasoning, then `</think>` and the answer | The server has no reasoning parser, and the model's chat template opens `<think>` in the prompt. Turn the parser on: `--reasoning-parser` for vLLM |
@@ -99,7 +102,6 @@ What a symptom usually means. For what each error kind is, see
 
 | The compiler says | Cause |
 |---|---|
-| No variant `System` on `Role` | The system prompt is `Request::system(..)` |
 | Cannot create a non-exhaustive struct with a struct expression | Use the constructor: `Request::new`, `Tool::new`, `ToolResult::new`, `ToolResult::error`, `Schema::new`, `Usage::new` |
 | Non-exhaustive patterns on `Event`, `ErrorKind`, `FinishReason`, `Part`, `ToolChoice`, `ResponseFormat` | Add a wildcard arm |
 | Use of moved value: `request` | The builder takes `self`. Write `request = request.user(..)`, and pass `&request` to `complete` and `stream` |
@@ -109,7 +111,7 @@ What a symptom usually means. For what each error kind is, see
 | The trait `JsonSchema` is not implemented | Your `schemars` is not version 1, so its derive is a different trait |
 | Cannot find `Trace` in `svir::layer` | Enable the `tracing` feature |
 | Cannot find `Client` in `svir` | `default-features = false` turned the `client` feature off |
-| `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| `Cache`, `Layer`, `Next`, `Retry`, or `Decoder` not found | They are not in the prelude: `svir::Cache`, `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
 | Cannot find `testing` in `svir` | Enable the `testing` feature, under `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | A client with a custom backend is `Client<Backend>`; name the type, or be generic over `B: svir::http::Backend` |
 | A future is not `Send`, in a `Layer` or `Toolbox` impl | Something that is not `Send` (an `Rc`, a `std::sync::MutexGuard`) is held across an `.await` |

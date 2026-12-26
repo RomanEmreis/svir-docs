@@ -70,6 +70,7 @@ fn local() -> Result<Client, Error> {
 |---|---|
 | `max_tokens` | **Required.** A request without it is `Unsupported` before anything is sent |
 | `system(..)` | The top-level `system` field |
+| `Message::system(..)` | A `system` message in its place (svir 0.2.6): after a user message or tool results, and last or before the model's answer; anywhere else, first included, is a 400. Taken by Opus 4.8, Sonnet 5.5, Haiku 5.5, and later, and Fable |
 | Parts | Each a block of its own, in the order given: text, an image as base64, a text file as text wrapped with its name |
 | Tools | Name, description, and schema, with `strict: true` for a strict tool (svir 0.2.4); see `tools.md` |
 | Tool results | A user message of `tool_result` blocks, with `is_error` for a failed one; no `error: ` prefix |
@@ -77,6 +78,7 @@ fn local() -> Result<Client, Error> {
 | `tool_choice(..)` | `{type: "none"}`, `{type: "any"}` for `Required`, `{type: "tool", name}`. The newest models reject `any` and a named tool with 400: use a strict tool, and ask for the call in the prompt |
 | `response_format(..)` | A schema only, in `output_config.format`; `ResponseFormat::Json` is `Unsupported` |
 | `temperature(..)` | Sent as set; hosted models reject it with 400 on API version `2026-10-21` |
+| `cache(..)`, `cache_system(..)`, `Message::cache(..)` | `cache_control` (svir 0.2.6); see [Prompt caching](#prompt-caching) |
 | `send_reasoning(..)`, `include_usage(..)` | Not read: thinking always goes back, usage is always reported |
 
 Messages of one role in a row are joined into one, as a tool message and the
@@ -120,6 +122,52 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 * Reasoning from Chat Completions or from `<think>` tags is never sent to the
   Messages API; a conversation can move between the two APIs without it.
 
+## Prompt caching
+
+The Messages API caches only what a request asks it to (svir 0.2.6), and
+otherwise bills a long prompt in full on every turn. `Cache` is not in the
+prelude.
+
+| Mark | What is cached | When |
+|---|---|---|
+| `Request::cache(..)` | The whole request | A conversation: its next request begins with all of this one |
+| `Request::cache_system(..)` | The tools and the system prompt | Conversations that share them |
+| `Message::cache(..)` | Everything up to the end of that message | A long document that later requests ask about again |
+
+```rust
+use svir::Cache;
+use svir::prelude::*;
+
+fn request(rules: &str, question: &str) -> Request {
+    Request::new("claude-opus-5-5")
+        .max_tokens(16_000)
+        .system(rules)
+        // Shared by every conversation.
+        .cache_system(Cache::Long)
+        .user(question)
+        // This conversation: set once, it covers each turn added later.
+        .cache(Cache::Short)
+}
+```
+
+* `Cache::Short` is 5 minutes from the last use, `Cache::Long` an hour. Writing
+  costs more than plain input, and more for the hour; reading costs far less.
+* A cached prompt is read only while its beginning stays the same: the tools,
+  then the system prompt, then the messages. Keep a timestamp or anything else
+  that changes out of the system prompt, and instruct midway with
+  `Message::system`.
+* A request that ends in something new each time, such as another question about
+  the same document, needs the mark on the document's message, not on the
+  request.
+* A prompt under the model's minimum, 512 to 4096 tokens, is not cached, with no
+  error: `usage.cache_write` and `usage.cache_read` are both 0.
+* The API looks back 20 blocks from a mark for what an earlier request wrote. A
+  turn that adds more needs a mark on a message in between.
+* At most four marks in a request, and those of an hour before those of 5
+  minutes: anything else is a 400. svir does not check.
+* On Chat Completions and the Responses API a mark sends nothing: they cache on
+  their own.
+
 ## The answer
 
 | Stop reason | `FinishReason` |
@@ -132,9 +180,8 @@ async fn answer(client: &Client, tools: &Tools, mut request: Request) -> Result<
 | `pause_turn`, or an unknown one | `Unsupported` |
 
 `Usage::input` counts the whole prompt, cache reads and writes included, and
-`cache_read` and `cache_write` say how many those were (svir 0.2.4); svir sends
-no `cache_control`, so it does not ask for caching itself. `output` is the
-running total, `reasoning` the thinking tokens when reported. Unknown event
+`cache_read` and `cache_write` say how many those were (svir 0.2.4). `output` is
+the running total, `reasoning` the thinking tokens when reported. Unknown event
 types and added fields are skipped in both modes; an unknown block or delta
 type is `Unsupported` in strict mode.
 
@@ -152,5 +199,7 @@ type is `Unsupported` in strict mode.
 LM Studio serves `/v1/messages`. With a model whose format it parses
 (Qwen3.8), it streams thinking, text, and tool calls as blocks, and takes a
 thinking block back without a signature. It ignores a named tool choice and
-a response format there. With a model whose format it does not parse, the
-reasoning, the model's markers, and its tool calls arrive as plain text.
+a response format there. It caches on its own, takes a cache mark without an
+error, and joins a system message inside the conversation with the system
+prompt. With a model whose format it does not parse, the reasoning, the
+model's markers, and its tool calls arrive as plain text.

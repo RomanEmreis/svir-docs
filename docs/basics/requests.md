@@ -41,6 +41,8 @@ and dropping its result changes nothing.
 | `tool_choice(choice)` | Whether the model may or must call a tool; see [Tools](./tools#requiring-or-forbidding-a-call) |
 | `response_format(format)` | The answer as JSON, or as JSON that matches a schema; see [Structured output](./structured-output) |
 | `reasoning(effort)` | How much the model should reason |
+| `cache(lifetime)` | Asks the Messages API to cache the whole request. The other APIs cache on their own, and are sent nothing for it; see [Prompt caching](../client/anthropic#prompt-caching) |
+| `cache_system(lifetime)` | The same for the tools and the system prompt alone |
 | `max_tokens(n)` | The most tokens to generate. On most servers reasoning counts toward it. The Messages API requires it |
 | `temperature(t)` | Sampling temperature |
 | `include_usage(bool)` | Overrides the client's default (on) of asking for token counts. Chat Completions only: the Responses and Messages APIs always report them |
@@ -57,9 +59,10 @@ is what a [layer](../client/layers) uses. `Request` is `Clone`, and
 serializable; see [Conversations](./conversations#storing-and-restoring).
 
 :::info[The system prompt is a field, not a message]
-`Role` is `User`, `Assistant`, or `Tool`. There is no system role: each wire
-API puts the system prompt somewhere else, so it lives in `Request::system`
-and the adapter places it.
+Each wire API puts the system prompt somewhere else, so it lives in
+`Request::system` and the adapter places it. `Message::system` is for an
+instruction given later, inside the conversation; see
+[An instruction midway](./conversations#an-instruction-midway).
 :::
 
 ## Messages and parts
@@ -86,7 +89,9 @@ fn compare() -> Request {
 | `Message::user(text)` | A user turn. Empty text adds no part, so `Message::user("")` followed by images carries only the images |
 | `Message::assistant(text)` | A model turn rebuilt from stored text. For a live answer use `request.assistant(done)` |
 | `Message::tool_result(result)` | One tool result |
+| `Message::system(text)` | An instruction that applies from its place in the conversation on; see [An instruction midway](./conversations#an-instruction-midway) |
 | `.with(part)` | Adds a part: a `&str`, a `String`, an `Image`, a `TextFile`, a `ToolCall`, a `ToolResult`, a `Reasoning` |
+| `.cache(lifetime)` | Asks the Messages API to cache everything up to the end of this message; see [Prompt caching](../client/anthropic#prompt-caching) |
 
 Which parts a role may carry is checked when the request is sent. A violation
 is `ErrorKind::Unsupported`: nothing is dropped silently.
@@ -96,6 +101,7 @@ is `ErrorKind::Unsupported`: nothing is dropped silently.
 | `User` | Text, images, text files |
 | `Assistant` | Text, reasoning, tool calls |
 | `Tool` | Tool results only |
+| `System` | Text only |
 
 Images and text files are covered in [Attachments](./attachments).
 

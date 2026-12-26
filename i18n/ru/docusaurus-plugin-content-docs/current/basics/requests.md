@@ -43,6 +43,8 @@ fn request(question: &str) -> Request {
 | `tool_choice(choice)` | Может ли или должна ли модель вызвать инструмент; см. [Инструменты](./tools#requiring-or-forbidding-a-call) |
 | `response_format(format)` | Ответ в JSON или в JSON по схеме; см. [Структурированный вывод](./structured-output) |
 | `reasoning(effort)` | Насколько глубоко модели рассуждать |
+| `cache(lifetime)` | Просит Messages API кэшировать весь запрос. Остальные API кэшируют сами, и им для этого ничего не отправляется; см. [Кэширование промпта](../client/anthropic#prompt-caching) |
+| `cache_system(lifetime)` | То же, но только для инструментов и системного промпта |
 | `max_tokens(n)` | Максимум генерируемых токенов. На большинстве серверов рассуждения тоже в него входят. Messages API требует его |
 | `temperature(t)` | Температура сэмплирования |
 | `include_usage(bool)` | Переопределяет умолчание клиента (включено) — запрашивать ли расход токенов. Только Chat Completions: Responses API и Messages API сообщают его всегда |
@@ -59,9 +61,10 @@ fn request(question: &str) -> Request {
 сериализуется; см. [Диалоги](./conversations#storing-and-restoring).
 
 :::info[Системный промпт — поле, а не сообщение]
-`Role` — это `User`, `Assistant` или `Tool`. Системной роли нет: каждый
-протокол кладёт системный промпт в своё место, поэтому он живёт в
-`Request::system`, а размещает его адаптер.
+Каждый протокол кладёт системный промпт в своё место, поэтому он живёт в
+`Request::system`, а размещает его адаптер. `Message::system` — для указания,
+данного позже, внутри диалога; см.
+[Указание посреди диалога](./conversations#an-instruction-midway).
 :::
 
 ## Сообщения и части {/* #messages-and-parts */}
@@ -87,7 +90,9 @@ fn compare() -> Request {
 | `Message::user(text)` | Реплика пользователя. Пустой текст не добавляет части, поэтому `Message::user("")` с изображениями несёт только изображения |
 | `Message::assistant(text)` | Реплика модели, восстановленная из сохранённого текста. Для живого ответа используйте `request.assistant(done)` |
 | `Message::tool_result(result)` | Один результат инструмента |
+| `Message::system(text)` | Указание, которое действует начиная со своего места в диалоге; см. [Указание посреди диалога](./conversations#an-instruction-midway) |
 | `.with(part)` | Добавляет часть: `&str`, `String`, `Image`, `TextFile`, `ToolCall`, `ToolResult`, `Reasoning` |
+| `.cache(lifetime)` | Просит Messages API кэшировать всё до конца этого сообщения; см. [Кэширование промпта](../client/anthropic#prompt-caching) |
 
 Какие части допустимы для роли, проверяется при отправке запроса. Нарушение —
 `ErrorKind::Unsupported`: ничего не выбрасывается молча.
@@ -97,6 +102,7 @@ fn compare() -> Request {
 | `User` | Текст, изображения, текстовые файлы |
 | `Assistant` | Текст, рассуждения, вызовы инструментов |
 | `Tool` | Только результаты инструментов |
+| `System` | Только текст |
 
 Изображения и текстовые файлы описаны во [Вложениях](./attachments).
 

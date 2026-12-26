@@ -43,6 +43,8 @@ description: Симптом → причина, во время выполнен
 | `Unsupported`: «the Messages API takes a JSON answer only with a schema» | У `ResponseFormat::Json` нет раскладки в Messages API. Передайте `Schema` |
 | `Unsupported`, detail «HTTP 400», от Messages API: «temperature» | Версия API `2026-10-21` не принимает `temperature` у хостинговых моделей. Не задавайте её |
 | `Unsupported`, detail «HTTP 400», от Messages API: «thinking.type.disabled is not supported» | Модель не умеет отключать рассуждения. Вместо `Effort::Off` возьмите низкую глубину |
+| `Unsupported`, detail «HTTP 400», в запросе с `Message::system` | Сервер не принимает системное сообщение в этом месте, или модель не принимает его внутри диалога вовсе; см. [Указание посреди диалога](./basics/conversations#an-instruction-midway). Сам системный промпт — это `Request::system(..)`, а не первое сообщение |
+| `Unsupported`: «a system message carries only text» | В `Message::system` изображение, файл или другая часть. Положите её в сообщение пользователя |
 | `ContextOverflow` от сервера | Диалог перерос контекст. Некоторые серверы говорят это внутри потока со статусом `200`; svir сообщает об обоих случаях одинаково |
 | `ContextOverflow` от mlx-vlm на каждый запрос | `--max-tokens` сервера входит в его лимит контекста (`MAX_KV_SIZE`), когда в запросе нет `max_tokens`. Задайте `max_tokens` или запустите сервер с меньшим `--max-tokens` |
 | `Unsupported`: «a tool call is required, and the request offers no tools» | `ToolChoice::Required` в запросе без инструментов. Добавьте их через `.tool(..)` или `.tools(&toolbox)` |
@@ -74,6 +76,7 @@ description: Симптом → причина, во время выполнен
 | Симптом | Обычная причина |
 |---|---|
 | `done.usage` равен `None` | Сервер не сообщает расход токенов или отверг сам запрос о нём: `done.left_out.usage` тогда равен `true` |
+| `usage.cache_read` остаётся 0 в Messages API | Кэширование никто не просил, промпт короче минимума модели, его начало изменилось между запросами или кэш истёк; см. [Кэширование промпта](./client/anthropic#prompt-caching) |
 | `Effort` ничего не меняет, а `done.left_out.reasoning` равен `true` | Модель отвергла этот уровень, и запрос ушёл без него: на vLLM уровни задаёт шаблон чата, и у Qwen3.8 в нём нет `High`. Выбирайте глубину, которую она принимает. С `.lean_retry(false)` ошибкой становится сам `400`, и его сообщение перечисляет уровни |
 | `done.text` начинается с пустых строк | Сервер оставил их после рассуждений. Обрезайте при показе |
 | В `done.text` рассуждения, затем `</think>` и ответ | У сервера нет парсера рассуждений, а шаблон чата модели открывает `<think>` в промпте. Включите парсер: `--reasoning-parser` у vLLM |
@@ -99,7 +102,6 @@ description: Симптом → причина, во время выполнен
 
 | Компилятор говорит | Причина |
 |---|---|
-| No variant `System` on `Role` | Системный промпт — это `Request::system(..)` |
 | Cannot create a non-exhaustive struct with a struct expression | Используйте конструктор: `Request::new`, `Tool::new`, `ToolResult::new`, `ToolResult::error`, `Schema::new`, `Usage::new` |
 | Non-exhaustive patterns on `Event`, `ErrorKind`, `FinishReason`, `Part`, `ToolChoice`, `ResponseFormat` | Добавьте ветку по умолчанию |
 | Use of moved value: `request` | Билдер принимает `self`. Пишите `request = request.user(..)`, а в `complete` и `stream` передавайте `&request` |
@@ -109,7 +111,7 @@ description: Симптом → причина, во время выполнен
 | The trait `JsonSchema` is not implemented | Ваш `schemars` не версии 1, поэтому его derive — другой трейт |
 | Cannot find `Trace` in `svir::layer` | Включите фичу `tracing` |
 | Cannot find `Client` in `svir` | `default-features = false` выключил фичу `client` |
-| `Layer`, `Next`, `Retry` или `Decoder` not found | Их нет в прелюдии: `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
+| `Cache`, `Layer`, `Next`, `Retry` или `Decoder` not found | Их нет в прелюдии: `svir::Cache`, `svir::layer::..`, `svir::openai::chat::..`, `svir::openai::responses::..`, `svir::anthropic::messages::..` |
 | Cannot find `testing` in `svir` | Включите фичу `testing` в `[dev-dependencies]` |
 | Mismatched types: expected `Client<..>`, found `Client` | Клиент с собственным бэкендом — это `Client<Backend>`; назовите тип или обобщите по `B: svir::http::Backend` |
 | A future is not `Send`, в реализации `Layer` или `Toolbox` | Что-то не `Send` (`Rc`, `std::sync::MutexGuard`) удерживается через `.await` |
