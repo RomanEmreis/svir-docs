@@ -1,11 +1,11 @@
 # The codec, and proxies
 
 `Encoder` and `Decoder` are what the client is built from, and they are
-public: one pair per wire API, `svir::openai::chat`, from svir 0.2
-`svir::anthropic::messages`, and from svir 0.2.2 `svir::openai::responses`,
-with the same calls. Use them to relay a model's
-stream through a proxy, or to run svir under an HTTP stack of your own. A
-proxy reads the stream with the decoder of the client's wire API.
+public: one pair per wire API, in `svir::openai::chat`,
+`svir::openai::responses`, and `svir::anthropic::messages`, with the same calls.
+Use them to relay a model's stream through a proxy, or to run svir under an HTTP
+stack of your own. A proxy reads the stream with the decoder of the client's
+wire API.
 
 ## Contents
 
@@ -23,8 +23,6 @@ proxy reads the stream with the decoder of the client's wire API.
 | Relay the server's bytes to someone else, and also know what was said | `Client::send` and a `Decoder` |
 | Another HTTP client, but svir's timeouts, status mapping, and layers | A custom `http::Backend`; see `client.md` |
 | No svir transport at all: only the body to send and the events to read | `Encoder` and `Decoder`, with `default-features = false` |
-
-Most code that reaches for the codec wants the second row.
 
 ## A proxy that relays the stream
 
@@ -80,11 +78,12 @@ async fn relay(
 * `RawStream` fails with `ErrorKind::Timeout` when the server goes silent,
   and dropping it cancels the request, exactly as `EventStream` does.
 * `raw.request_id()` is the provider's ID of the response, known before the
-  first byte (svir 0.2.3). The decoder sees no headers, so the completion it
+  first byte. The decoder sees no headers, so the completion it
   gives has none: take it from the stream. The same goes for
-  `raw.left_out()`, the optional fields the request went without
-  (svir 0.2.5).
+  `raw.left_out()`, the optional fields the request went without.
 * `send` does not pass through layers: they work on events.
+* A message the browser sent as JSON can name a file on the proxy's disk, or
+  claim the `system` role; see `requests.md`.
 * An upstream `401` means the model server refused the proxy's key. It is
   not the proxy's own client being unauthenticated; keep the two apart in
   what the proxy answers.
@@ -164,7 +163,7 @@ fn encode(request: &Request) -> Result<(u64, bytes::Bytes), Error> {
 | `.include_usage(bool)` | Chat Completions only. Asks for token counts when the request does not say. Off here; the client turns it on |
 | `.lean(bool)` | Chat Completions only. Leaves out `reasoning_effort` and `stream_options`, for a server known to reject them. A tool choice and a response format stay |
 | `.context_tokens(n)` | Fails with `ContextOverflow` when the estimate plus `max_tokens` does not fit |
-| `.image_tokens(n)` | The most one image counts for in that estimate; 16384 by default (svir 0.2) |
+| `.image_tokens(n)` | The most one image counts for in that estimate; 16384 by default |
 | `encode(&request)` | No I/O. An attachment held as a file path is `ErrorKind::Attachment`; a tool call required that the request cannot make is `Unsupported` |
 | `encode_files(&request).await` | Feature `client`. Measures file attachments first, so that the length is exact; a text file with a declared `escaped_len` is not read |
 | `body.len()` | The `Content-Length` to send |
@@ -193,5 +192,3 @@ transport then has to do what the client does:
 5. Stop reading once `Event::Completed` arrives.
 
 If the only reason is a different HTTP client, a custom `http::Backend` is
-less work and keeps the status mapping, the timeouts, and the compatibility
-handling; see `client.md`.

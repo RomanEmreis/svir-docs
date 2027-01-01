@@ -20,6 +20,8 @@
 | part | часть | Часть сообщения: текст, изображение, файл… |
 | role | роль | `User`, `Assistant`, `Tool`, `System` |
 | attachment | вложение | `Image`, `TextFile` |
+| message from elsewhere | сообщение со стороны | Сообщение в JSON, который написало не ваше приложение, например браузер |
+| regular file | обычный файл | Не каталог, не канал (pipe) и не устройство |
 | escaped length | длина после экранирования | Длина текста, экранированного в JSON-строку; `TextFile::escaped_len` |
 | reasoning | рассуждения | Ход мысли модели (reasoning) |
 | reasoning effort | глубина рассуждений | `Effort` |

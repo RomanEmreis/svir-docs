@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Диалоги
-description: Диалог — это запрос. История, указание посреди диалога, отправка рассуждений обратно, сохранение и восстановление.
+description: Диалог — это запрос. История, указание посреди диалога, отправка рассуждений обратно, сохранение и восстановление, сообщения со стороны.
 ---
 
 # Диалоги
@@ -141,3 +141,38 @@ base64. Сохранённый путь должен снова существо
 конструкторы: `Message::user(..)`, `Message::assistant(..)`,
 `Message::system(..)` и `Message::tool_result(..)`. Публичные типы данных помечены
 `#[non_exhaustive]`, поэтому литералами структур их не собрать.
+
+## Сообщения со стороны {/* #messages-from-elsewhere */}
+
+Serde-представление рассчитано на диалоги, которые ваше приложение хранит само.
+**В JSON от кого-то ещё, например из браузера, сообщение говорит больше, чем
+его текст:**
+
+- Вложение может назвать любой файл, который доступен вашему процессу, и его
+  содержимое уйдёт модели.
+- Роль может быть `system`, а её модель принимает как слово самого приложения.
+
+Соберите такое сообщение из полученных текста и байтов или сначала проверьте
+его:
+
+```rust
+use svir::{Message, Part, Role, Source};
+
+/// A message a browser sent: the user's own words, with attachments in memory.
+fn from_user(json: &str) -> Option<Message> {
+    let message: Message = serde_json::from_str(json).ok()?;
+    let in_memory = |part: &Part| match part {
+        Part::Text(_) => true,
+        Part::Image(image) => matches!(image.source, Source::Bytes(_)),
+        Part::File(file) => matches!(file.source, Source::Bytes(_)),
+        _ => false,
+    };
+
+    (message.role == Role::User && message.parts.iter().all(in_memory)).then_some(message)
+}
+```
+
+Чтобы исключить пути к файлам для всего клиента, задайте
+[`.attachment_paths(false)`](../client/configuration#the-builder). Тогда запрос
+с таким путём завершится `ErrorKind::Attachment` до открытия какого-либо файла,
+а вложения из памяти отправляются как прежде. Роль по-прежнему проверяете вы.

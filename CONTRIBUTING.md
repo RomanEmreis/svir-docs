@@ -93,8 +93,7 @@ know which version introduced something.
   The old name appears only on the Migration page.
 
 The Migration page and the Agent Skill page are about versions, so these rules
-do not apply to them. Neither do the skill's files: their "(svir 0.1.5)" notes
-help an agent working on a project locked on an older release.
+do not apply to them.
 
 ## Code snippets
 
@@ -151,8 +150,16 @@ same pull request as the guide.
 * `SKILL.md` names the release it describes in `svir-version`, and the Agent
   Skill page shows the same frontmatter. `check-docs.py` checks that they
   agree.
-* `references/migration.md` gets the same upgrade notes as the Migration
-  page, and keeps the table of what each older release lacks.
+* **`SKILL.md` stays within 500 lines and 20,000 characters.** An agent reads
+  all of it on every task. Its `description` stays within 1024 characters and
+  has no `: ` in it, which is not valid YAML. `check-docs.py` checks all of it.
+* **One fact has one place.** `SKILL.md` holds what compiles and then goes
+  wrong, a few lines per rule, and the two programs every task starts from; the
+  files in `references/` hold the details. A new error message or symptom is a
+  row in `references/troubleshooting.md`.
+* **The skill describes the current release**, with no "(svir 0.2.3)" notes.
+  `references/migration.md` is not in the repository: `ci/build-skill.py` makes
+  it from the Migration page.
 * A new reference file is listed in `SKILL.md`'s routing table, in
   `skill/svir/README.md`, and on the Agent Skill page.
 
@@ -182,9 +189,9 @@ Do this for every release, in one pull request per release.
 2. For each change a user can notice, find the pages it touches in `docs/` and
    `skill/` (search for the API names) and update them to describe the new
    behavior, with no "since".
-3. Add a `## 0.x.y` section to the top of the Migration page in both locales,
-   and to `skill/svir/references/migration.md`, if anything needs a user's
-   action.
+3. Add a `## 0.x.y` section to the top of the Migration page in both locales, if
+   anything needs a user's action. The skill takes its upgrade notes from this
+   page.
 4. A new feature goes to the page of its section, or to a new page if it is big
    enough; see [Where a change goes](#where-a-change-goes). A new Cargo feature
    also goes to [Features and TLS](docs/client/features.md).

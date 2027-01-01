@@ -13,6 +13,8 @@ source, and the headers are checked there, not on the first request. The
 builder is the same for every wire API; what differs is on
 [OpenAI Responses](./responses) and [Anthropic Messages](./anthropic).
 
+## The builder
+
 ```rust
 use std::time::Duration;
 
@@ -44,6 +46,7 @@ fn client() -> Result<Client, Error> {
 | `think(Think)` | What to do with inline `<think>` tags | Split into reasoning |
 | `context_tokens(n)` | Refuse a request that cannot fit, before sending it; see [context admission](../basics/attachments#context-admission) | Off |
 | `image_tokens(n)` | The most one image counts for in context admission | 16384 |
+| `attachment_paths(bool)` | Read attachments given as file paths. Turn it off when messages come from elsewhere; see [Conversations](../basics/conversations#messages-from-elsewhere) | On |
 | `http(backend)` | Another HTTP backend | hyper |
 | `layer(l)` / `wrap(closure)` | Middleware around every call | None |
 
@@ -156,6 +159,10 @@ The listing is what the server reports, unfiltered: embedding and speech models
 are in it next to chat models. `Model` has `id`, the ID to put in a request,
 and an optional display `name`. From the Messages API, the listing is every
 page of it, and `name` is the model's `display_name`.
+
+Layers do not cover the listing, so it has bounds of its own, for all its pages
+together: 5 minutes, or `ErrorKind::Timeout`; 100 pages and 8 MiB (`wire_bytes`
+when that is less), or `ErrorKind::ResponseLimit`.
 
 :::tip
 Some local servers answer with whatever model is loaded when they do not know

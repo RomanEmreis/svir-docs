@@ -13,6 +13,8 @@ description: Билдер клиента, базовые URL, API-ключи, д
 чем они отличаются, — на страницах [OpenAI Responses](./responses) и
 [Anthropic Messages](./anthropic).
 
+## Билдер {/* #the-builder */}
+
 ```rust
 use std::time::Duration;
 
@@ -44,6 +46,7 @@ fn client() -> Result<Client, Error> {
 | `think(Think)` | Что делать с inline-тегами `<think>` | Вырезать в рассуждения |
 | `context_tokens(n)` | Отклонять запрос, который не поместится, ещё до отправки; см. [проверку контекста](../basics/attachments#context-admission) | Выключено |
 | `image_tokens(n)` | Сколько токенов максимум засчитывается за одно изображение при проверке контекста | 16384 |
+| `attachment_paths(bool)` | Читать вложения, заданные путём к файлу. Выключите, если сообщения приходят со стороны; см. [Диалоги](../basics/conversations#messages-from-elsewhere) | Включено |
 | `http(backend)` | Другой HTTP-бэкенд | hyper |
 | `layer(l)` / `wrap(closure)` | Middleware вокруг каждого вызова | Нет |
 
@@ -156,6 +159,10 @@ async fn models(client: &Client) -> Result<Vec<String>, Error> {
 речи стоят в нём рядом с чат-моделями. У `Model` есть `id` — ID для запроса —
 и необязательное отображаемое имя `name`. Из Messages API список собирается со
 всех страниц, а `name` — это `display_name` модели.
+
+Слои список не охватывают, поэтому у него свои рамки, общие на все страницы:
+5 минут, иначе `ErrorKind::Timeout`; 100 страниц и 8 МиБ (или `wire_bytes`, если
+он меньше), иначе `ErrorKind::ResponseLimit`.
 
 :::tip
 Некоторые локальные серверы отвечают той моделью, что сейчас загружена, если

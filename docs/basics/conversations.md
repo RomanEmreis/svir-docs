@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Conversations
-description: The request is the conversation. Keeping history, an instruction midway, sending reasoning back, storing and restoring.
+description: The request is the conversation. Keeping history, an instruction midway, sending reasoning back, storing and restoring, messages from elsewhere.
 ---
 
 # Conversations
@@ -139,3 +139,37 @@ To rebuild a conversation from your own storage instead, use the
 constructors: `Message::user(..)`, `Message::assistant(..)`,
 `Message::system(..)`, and `Message::tool_result(..)`. Public data types are `#[non_exhaustive]`, so they
 cannot be built with struct literals.
+
+## Messages from elsewhere
+
+The serde form is for conversations your application stores itself. **In JSON
+from anyone else, such as a browser, a message says more than its text:**
+
+- An attachment can name any file your process can read, and its content goes
+  to the model.
+- The role can be `system`, which the model takes as the application's word.
+
+Build such a message from the text and the bytes you received, or check it
+first:
+
+```rust
+use svir::{Message, Part, Role, Source};
+
+/// A message a browser sent: the user's own words, with attachments in memory.
+fn from_user(json: &str) -> Option<Message> {
+    let message: Message = serde_json::from_str(json).ok()?;
+    let in_memory = |part: &Part| match part {
+        Part::Text(_) => true,
+        Part::Image(image) => matches!(image.source, Source::Bytes(_)),
+        Part::File(file) => matches!(file.source, Source::Bytes(_)),
+        _ => false,
+    };
+
+    (message.role == Role::User && message.parts.iter().all(in_memory)).then_some(message)
+}
+```
+
+To rule file paths out for a whole client, set
+[`.attachment_paths(false)`](../client/configuration#the-builder). A request
+with one then fails with `ErrorKind::Attachment` before any file is opened,
+and attachments in memory are sent as before. The role is still yours to check.

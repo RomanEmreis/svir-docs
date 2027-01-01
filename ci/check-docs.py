@@ -10,11 +10,14 @@
 
 2. No version history in the guides. They describe the current release; what
    changed and when lives on the Migration page and the Agent Skill page. A
-   "Since 0.1.4" or "Upgrading from" in a guide fails here, in either locale.
-   The skill in `skill/` is exempt: its notes help an agent upgrade old code.
+   "Since 0.1.4" or "Upgrading from" in a guide fails here, in either locale,
+   and so does a "(svir 0.1.4)" in the skill's `references/`.
 
 3. Both locales have the same pages. A page added to `docs/` without its
    Russian translation (or the other way round) fails here.
+
+4. `SKILL.md` stays short, and its frontmatter loads. An agent reads the whole
+   file on every task, so details go to the files in `references/`.
 
 Usage: python3 ci/check-docs.py
 """
@@ -39,7 +42,6 @@ HISTORY_PAGES = {
     RU / "reference" / "migration.md",
     EN / "agent-skill.md",
     RU / "agent-skill.md",
-    SKILL / "svir" / "references" / "migration.md",
 }
 
 # `svir = "0.2"` and `svir = { version = "0.2", ... }`
@@ -61,6 +63,14 @@ HISTORY = [
         r"\b(?:добавлен[аоы]?|изменен[аоы]?|изменён|удален[аоы]?|удалён|появил(?:ся|ась|ось|ись)) в (?:версии |svir )?0\.\d+",
     )
 ]
+
+# A release named in the skill is a version note: it has no other reason to.
+SKILL_HISTORY = [*HISTORY, re.compile(r"\bsvir 0\.\d+")]
+
+# The sizes the format recommends: https://agentskills.io/specification
+SKILL_MAX_LINES = 500
+SKILL_MAX_CHARS = 20_000  # about 5000 tokens
+DESCRIPTION_MAX_CHARS = 1024
 
 
 def minor(version: str) -> str:
@@ -133,9 +143,11 @@ def check_versions(expected: str) -> list[str]:
 
 def check_history() -> list[str]:
     problems = []
-    for md in [*pages(EN), *pages(RU)]:
+    references = sorted((SKILL / "svir" / "references").glob("*.md"))
+    for md in [*pages(EN), *pages(RU), *references]:
         if md in HISTORY_PAGES:
             continue
+        patterns = SKILL_HISTORY if md in references else HISTORY
         in_code = False
         for n, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith(("```", "~~~")):
@@ -143,7 +155,7 @@ def check_history() -> list[str]:
                 continue
             if in_code:
                 continue
-            for pattern in HISTORY:
+            for pattern in patterns:
                 m = pattern.search(line)
                 if m:
                     problems.append(f"{rel(md)}:{n}: version history \"{m.group(0)}\"")
@@ -159,12 +171,37 @@ def check_locales() -> list[str]:
     ]
 
 
+def check_skill() -> list[str]:
+    skill_md = SKILL / "svir" / "SKILL.md"
+    text = skill_md.read_text(encoding="utf-8")
+    problems = []
+
+    lines = len(text.splitlines())
+    if lines > SKILL_MAX_LINES or len(text) > SKILL_MAX_CHARS:
+        problems.append(
+            f"{rel(skill_md)}: {lines} lines, {len(text)} characters; "
+            f"the limit is {SKILL_MAX_LINES} lines, {SKILL_MAX_CHARS} characters"
+        )
+
+    description = first(r"(?m)^description: (.+)$", skill_md) or ""
+    if not 0 < len(description) <= DESCRIPTION_MAX_CHARS:
+        problems.append(
+            f"{rel(skill_md)}: the description is {len(description)} characters; "
+            f"the limit is {DESCRIPTION_MAX_CHARS}"
+        )
+    # Unquoted, either of these ends the value, and a YAML parser refuses the file.
+    if ": " in description or " #" in description:
+        problems.append(f'{rel(skill_md)}: the description has ": " or " #" in it, which is not valid YAML')
+    return problems
+
+
 def main() -> int:
     expected = expected_version()
     sections = [
         (f"One svir version ({expected})", check_versions(expected)),
         ("No version history outside Migration", check_history()),
         ("Same pages in en and ru", check_locales()),
+        ("SKILL.md short, and its frontmatter valid", check_skill()),
     ]
     failed = False
     for title, problems in sections:

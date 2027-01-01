@@ -33,19 +33,20 @@ routes to detail on demand.
 
 | File | Covers |
 |---|---|
-| `SKILL.md` | Establishing the version and the features, a call and a tool loop that work, the non-negotiables, routing |
-| `references/requests.md` | The system prompt, messages and parts, attachments, reasoning effort, structured output, conversations, an instruction midway, storing and restoring |
+| `SKILL.md` | Establishing the version and the features, routing, a call and a tool loop that work, the non-negotiables, a checklist |
+| `references/requests.md` | The system prompt, messages and parts, attachments, reasoning effort, structured output, conversations, an instruction midway, storing and restoring, messages from elsewhere |
 | `references/streaming.md` | Events, the completion and its finish reasons, reasoning, usage and speed, cancelling, strict and lenient, limits, failures |
 | `references/tools.md` | `Tool`, the `Tools` registry, schemas from types, the loop, streamed, requiring or forbidding a call, a `Toolbox` of one's own |
 | `references/client.md` | Base URL, API keys, extra headers, timeouts, listing models, layers, TLS providers, a custom HTTP backend, tests with `svir::testing` |
 | `references/responses.md` | The Responses API: `Client::openai_responses(url)`, nothing stored on the server, encrypted reasoning sent back, function tools only, how it ends, its errors |
 | `references/anthropic.md` | The Messages API: `Client::anthropic()`, `max_tokens`, effort as adaptive thinking, thinking sent back, prompt caching, stop reasons, its errors |
 | `references/codec.md` | A proxy that relays the stream, `Encoder` and `Decoder` alone, a transport of one's own |
-| `references/errors.md` | Error kinds, and symptom to cause at runtime and at compile time |
-| `references/migration.md` | What a project on an older release lacks, and what changes on an upgrade |
+| `references/errors.md` | Error kinds, handling them, the request ID, the server's own message |
+| `references/troubleshooting.md` | Symptom to cause, at runtime and at compile time |
+| `references/migration.md` | The [Migration](./reference/migration) page of this site |
 
 `SKILL.md` stays short on purpose: an entrypoint the agent always reads, and
-eight references it loads only when the task needs one.
+ten references it loads only when the task needs one.
 
 ## Install
 
@@ -105,10 +106,11 @@ front of it:
 
 ```yaml
 metadata:
-  svir-version: "0.2.6"
+  svir-version: "0.2.7"
   msrv: "1.85"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
 ```
 
 Its `references/migration.md` tells the assistant what changed between
-releases, for a project locked on an older one.
+releases, for a project locked on an older one. Only the archive has that file;
+in the repository it is the Migration page.

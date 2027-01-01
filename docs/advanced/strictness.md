@@ -74,6 +74,8 @@ skip what they do not know, so its decoder reads past them in both modes:
 | A second `message_start`, or blocks before the first | `Protocol` | Tolerated |
 | A delta for a block that is not open, or of the wrong type for it, or a block out of order | `Protocol` | `Protocol` |
 | A stop reason svir does not know, `pause_turn` included | `Unsupported` | `Unsupported` |
+| A second stop reason that differs from the first | `Protocol` | `Protocol` |
+| A block after the stop reason | `Unsupported` | `Unsupported` |
 
 Its stop reasons map to the same finishes: `end_turn` and `stop_sequence` are
 `Stop`, `max_tokens` and `model_context_window_exceeded` are `Length`,
@@ -96,11 +98,14 @@ does not know in both modes:
 | A second `response.created`, or items before the first | `Protocol` | Tolerated |
 | A delta for an item that is not open, or of the wrong type for it, or an item out of order | `Protocol` | `Protocol` |
 | A reason to stop svir does not know | `Unsupported` | `Unsupported` |
+| A call marked `incomplete` in a response that completed | `Protocol` | `Protocol` |
 
 `response.completed` is `Stop`, or `ToolCalls` for an answer of calls, and a
 refusal is `Refusal`; `response.incomplete` is `Length` for
-`max_output_tokens` and `ContentFilter` for `content_filter`. Tool calls are
-held to the same rules as in Chat Completions.
+`max_output_tokens` and `ContentFilter` for `content_filter`. A
+`response.completed` whose response says that it is incomplete or failed is read
+as what the response says, so its calls are never handed out to run. Tool calls
+are held to the same rules as in Chat Completions.
 
 ### Which to choose
 
@@ -142,6 +147,10 @@ The wire limit counts the event stream, which spends a few hundred bytes on
 every token: 64 MiB is about a quarter of a million tokens. The decoder keeps
 the answer, not the wire bytes, so the limit guards against a server that never
 ends rather than against memory use.
+
+Two bounds are fixed. An answer from the Messages or Responses API has at most
+16,384 [parts](../basics/answers#the-completion), and a
+[model listing](../client/configuration#listing-models) has bounds of its own.
 
 ## Inline `<think>` tags
 

@@ -64,7 +64,8 @@ into the body.
 - Measuring a text file takes one read of the whole file, since its length
   once escaped into JSON depends on its contents. An image needs only its
   size. To skip that read, [declare the length](#declared-lengths).
-- Paths are relative to the process's working directory.
+- Paths are relative to the process's working directory, and name regular
+  files: a directory, a pipe, or a device is refused before it is opened.
 - A file written to between measuring and sending fails rather than sending a
   body that disagrees with its length. A text file is checked to be UTF-8 as
   it streams, too.
@@ -138,3 +139,8 @@ A request can be serialized; see
 a path is stored as the path, and one given as bytes is stored as base64. A
 declared escaped length is stored with its file. A stored path has to exist
 again when the request is sent.
+
+:::warning
+A path in JSON that someone else wrote can name any file your process can
+read. See [Messages from elsewhere](./conversations#messages-from-elsewhere).
+:::

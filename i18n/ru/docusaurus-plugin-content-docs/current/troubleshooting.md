@@ -18,6 +18,7 @@ description: Симптом → причина, во время выполнен
 | `Config`: «plain HTTP to a host that is not loopback» | URL — `http://` на другую машину. Используйте `https://` или `.allow_http()` для доверенной сети |
 | `Config`: «an https URL needs the `tls-ring` or the `tls-aws-lc` feature» | У встроенного транспорта в сборке по умолчанию нет TLS. Добавьте `features = ["tls-ring"]` или `["tls-aws-lc"]`; см. [Фичи и TLS](./client/features#tls-and-the-crypto-provider). Собственному бэкенду не нужна ни одна |
 | `Config`: «the API key variable ... is not set» | `api_key_env` называет переменную, которой у процесса нет. svir не читает файл `.env` |
+| `Config`: «api_key_env takes the name of a variable, not a key» | В `api_key_env` передали сам ключ, или имя незаданной переменной не состоит из заглавных букв, цифр и подчёркиваний, и ошибка его не повторяет. Ключу место в `api_key` |
 | `Config`: «http() must be called before layers are added» | Поднимите `.http(backend)` выше `.layer(..)` и `.wrap(..)` |
 | `Config`: «a header name is not valid» | В имени, переданном в `.header(..)`, есть пробел или другой символ, недопустимый в имени заголовка |
 | `Config`: «the header ... is set by svir, not by the caller» | `.header(..)` назвал `authorization`, `content-type`, `content-length`, `accept`, `host`, `transfer-encoding`, `connection` или `anthropic-version`. Bearer-ключ передаётся через `api_key` |
@@ -29,6 +30,7 @@ description: Симптом → причина, во время выполнен
 | Симптом | Обычная причина |
 |---|---|
 | `Transport`, и `is_unsent()` истинно | По этому URL никто не слушает: сервер не запущен или порт не тот |
+| `Transport`: «the server's certificate is not accepted» | Дальше сказано почему. «Its issuer is not known» — обычно частный центр сертификации: встроенный транспорт доверяет только публичным корням, а [собственный бэкенд](./client/custom-backend) может доверять и другим |
 | `Unsupported`, detail «HTTP 404» | Базовый URL указывает не на API (лишний сегмент пути, веб-интерфейс), или сервер не знает модель. `server_message()` обычно говорит, что именно |
 | `Unsupported`, detail «HTTP 404», в сообщении с изображением | mlx-lm принимает только текст. Отдавайте модель через mlx-vlm |
 | Запрос к mlx-lm долго стартует или не может загрузить модель | mlx-lm загружает модель, названную в запросе, если загружена другая. Называйте модель так, как её показывает сервер: путём из `--model` |
@@ -53,6 +55,8 @@ description: Симптом → причина, во время выполнен
 | `Unsupported`, detail «HTTP 400», в запросе со строгим инструментом | Такую схему строгий режим не принимает. Каждому объекту нужен `additionalProperties: false`, а у OpenAI — ещё и все свойства в `required`; см. [Строгие инструменты](./basics/tools#strict-tools) |
 | `Unsupported`, detail «HTTP 400», от Responses API: «max_output_tokens» | OpenAI принимает не меньше 16. Увеличьте `max_tokens` |
 | `Attachment`: «the file could not be read» | Пути нет, или процесс не может его прочитать; `source()` скажет почему. В любой ошибке `Attachment` `error.part()` говорит, о каком вложении речь |
+| `Attachment`: «the path is not that of a regular file» | Путь ведёт к каталогу, каналу (pipe) или устройству. Прочитайте его сами и отправьте байты |
+| `Attachment`: «the client does not read file paths» | Клиент собран с `.attachment_paths(false)`; см. [Сообщения со стороны](./basics/conversations#messages-from-elsewhere). Отправьте байты |
 | `Attachment`: «an image has no media type» | Расширение не из `png`, `jpg`, `jpeg`, `gif`, `webp`. Добавьте `.media_type(..)` |
 | `Attachment`: «a text file is not UTF-8» | `TextFile` — для текста. Изображение отправляйте как `Image`, остальное сначала конвертируйте |
 | `Attachment`: «a text file is not the escaped length it declares» | `TextFile::escaped_len` объявил длину, которой у файла нет, или файл изменился, сохранив размер. Измерьте весь файл через `svir::body::escaped_len` |
@@ -65,11 +69,12 @@ description: Симптом → причина, во время выполнен
 | `Unsupported`: «a delta field outside the protocol» или другое «outside the protocol» | Строгий разбор встретил то, чего svir не знает. Посмотрите, что присылает сервер (пример `relay` это печатает); `.lenient()` пропускает такие поля |
 | `Unsupported`: «a finish reason outside the protocol» | Сервер остановился по неизвестной svir причине (отфильтрованный ответ — это `FinishReason::ContentFilter`, а не это). Мягкий режим здесь ничего не меняет |
 | `Protocol`: «an answer that is both content and a refusal» или «a refusal with tool calls» | Сервер сам себе противоречит в том, что считать ответом. Сообщите об этом, приложив сырой поток; мягкий режим здесь ничего не меняет |
+| `Protocol`: «a stop reason that contradicts the one before it» или «an incomplete call in a complete response»; `Unsupported`: «a block after the stop reason» | Сервер сам себе противоречит в том, как закончился ответ, поэтому его вызовы выполнять нельзя. Сообщите об этом, приложив сырой поток; мягкий режим здесь ничего не меняет |
 | `Server`, и `server_message()` говорит, что вывод «does not match the expected» формат | llama.cpp не смог разобрать то, что написала модель, — часто вызов инструмента, которого он не ждал, например при `ToolChoice::None` |
 | `Timeout`: «the server sent no response» или «the response stalled» | Тишина дольше таймаута простоя (5 мин по умолчанию). Локальной модели на длинном промпте может понадобиться больше; увеличьте `idle_timeout` |
 | `Timeout` от слоя `Timeout::first_token` на локальной модели | Дедлайн короче, чем модели нужно на чтение промпта |
 | `TruncatedStream` | Соединение оборвалось: собственный таймаут шлюза, упавший сервер или выгруженная модель |
-| `ResponseLimit` | Ответ больше 64 МиБ, событие больше 256 КиБ или больше 64 вызовов инструментов. Поднимите `Limits`, если это ожидаемо |
+| `ResponseLimit` | Ответ больше 64 МиБ, событие больше 256 КиБ или больше 64 вызовов инструментов: поднимите `Limits`, если это ожидаемо. Больше 16 384 частей или список моделей сверх своих рамок — вина сервера |
 
 ### Сам ответ {/* #the-answer-itself */}
 

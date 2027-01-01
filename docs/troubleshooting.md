@@ -18,6 +18,7 @@ What a symptom usually means. For what each error kind is, see
 | `Config`: "plain HTTP to a host that is not loopback" | The URL is `http://` to another machine. Use `https://`, or `.allow_http()` for a trusted network |
 | `Config`: "an https URL needs the `tls-ring` or the `tls-aws-lc` feature" | The built-in transport has no TLS in the default build. Add `features = ["tls-ring"]`, or `["tls-aws-lc"]`; see [Features and TLS](./client/features#tls-and-the-crypto-provider). A backend of your own needs neither |
 | `Config`: "the API key variable ... is not set" | `api_key_env` names a variable the process does not have. svir reads no `.env` file |
+| `Config`: "api_key_env takes the name of a variable, not a key" | The key itself was given to `api_key_env`, or the name of an unset variable is not all capitals, digits, and underscores, so the error does not repeat it. A key goes to `api_key` |
 | `Config`: "http() must be called before layers are added" | Move `.http(backend)` above `.layer(..)` and `.wrap(..)` |
 | `Config`: "a header name is not valid" | A name given to `.header(..)` has a space or another character a header name cannot have |
 | `Config`: "the header ... is set by svir, not by the caller" | `.header(..)` named `authorization`, `content-type`, `content-length`, `accept`, `host`, `transfer-encoding`, `connection`, or `anthropic-version`. The Bearer key goes through `api_key` |
@@ -29,6 +30,7 @@ What a symptom usually means. For what each error kind is, see
 | Symptom | Usual cause |
 |---|---|
 | `Transport`, and `is_unsent()` is true | Nothing listens at the URL: the server is not running, or the port is wrong |
+| `Transport`: "the server's certificate is not accepted" | What follows says why. "Its issuer is not known" is usually a private CA: the built-in transport trusts the public roots alone, and a [backend of your own](./client/custom-backend) can trust others |
 | `Unsupported`, detail "HTTP 404" | The base URL points somewhere that is not the API (a path too many, a web UI), or the server does not know the model. `server_message()` usually says which |
 | `Unsupported`, detail "HTTP 404", on a message with an image | mlx-lm takes text only. Serve the model with mlx-vlm |
 | A request to mlx-lm is slow to start, or fails to load a model | mlx-lm loads the model a request names when it is not the loaded one. Name the model as the server lists it: the path `--model` gave |
@@ -53,6 +55,8 @@ What a symptom usually means. For what each error kind is, see
 | `Unsupported`, detail "HTTP 400", on a request with a strict tool | The schema is one strict mode does not take. Every object needs `additionalProperties: false`, and on OpenAI every property under `required`; see [Strict tools](./basics/tools#strict-tools) |
 | `Unsupported`, detail "HTTP 400", from the Responses API: "max_output_tokens" | OpenAI takes no fewer than 16. Raise `max_tokens` |
 | `Attachment`: "the file could not be read" | The path does not exist, or the process cannot read it; `source()` says why. In every `Attachment` error, `error.part()` says which attachment it was |
+| `Attachment`: "the path is not that of a regular file" | The path names a directory, a pipe, or a device. Read it yourself, and send the bytes |
+| `Attachment`: "the client does not read file paths" | The client was built with `.attachment_paths(false)`; see [Messages from elsewhere](./basics/conversations#messages-from-elsewhere). Send the bytes |
 | `Attachment`: "an image has no media type" | An extension other than `png`, `jpg`, `jpeg`, `gif`, `webp`. Add `.media_type(..)` |
 | `Attachment`: "a text file is not UTF-8" | `TextFile` is for text. Send an image as `Image`; convert anything else first |
 | `Attachment`: "a text file is not the escaped length it declares" | `TextFile::escaped_len` declared a length the file does not have, or the file changed and kept its size. Measure the whole file with `svir::body::escaped_len` |
@@ -65,11 +69,12 @@ What a symptom usually means. For what each error kind is, see
 | `Unsupported`: "a delta field outside the protocol", or another "outside the protocol" | Strict decoding met something svir does not know. Read what the server sends (the `relay` example prints it); `.lenient()` skips such fields |
 | `Unsupported`: "a finish reason outside the protocol" | The server stopped for a reason svir does not know (a filtered answer is `FinishReason::ContentFilter`, not this). Lenient mode does not change this |
 | `Protocol`: "an answer that is both content and a refusal", or "a refusal with tool calls" | The server contradicts itself about what the answer is. Report it, with the raw stream; lenient mode does not change this |
+| `Protocol`: "a stop reason that contradicts the one before it", or "an incomplete call in a complete response"; `Unsupported`: "a block after the stop reason" | The server contradicts itself about how the answer ended, so its calls are not to run. Report it, with the raw stream; lenient mode does not change this |
 | `Server`, and `server_message()` says the output "does not match the expected" format | llama.cpp could not parse what the model wrote, often a tool call it did not expect, such as one under `ToolChoice::None` |
 | `Timeout`: "the server sent no response" or "the response stalled" | Silence for longer than the idle timeout (5 min by default). A local model on a long prompt can take longer; raise `idle_timeout` |
 | `Timeout` from a `Timeout::first_token` layer on a local model | The deadline is shorter than the model needs to read the prompt |
 | `TruncatedStream` | The connection was cut: a gateway's own timeout, or a server that crashed or unloaded the model |
-| `ResponseLimit` | A response over 64 MiB, an event over 256 KiB, or more than 64 tool calls. Raise `Limits` if that is expected |
+| `ResponseLimit` | A response over 64 MiB, an event over 256 KiB, or more than 64 tool calls: raise `Limits` if that is expected. More than 16,384 parts, or a model listing over its bounds, is a server at fault |
 
 ### The answer itself
 

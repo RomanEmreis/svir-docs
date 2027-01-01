@@ -1,7 +1,7 @@
 # Tools
 
 Describing tools to a model, answering its calls, and the loop that feeds
-the answers back.
+the answers back. `SKILL.md` has a whole program with a loop.
 
 ## Contents
 
@@ -14,14 +14,13 @@ the answers back.
 - [The loop, streamed](#the-loop-streamed)
 - [Requiring or forbidding a call](#requiring-or-forbidding-a-call)
 - [A toolbox of one's own](#a-toolbox-of-ones-own)
-- [Without a registry](#without-a-registry)
 - [What svir does not do](#what-svir-does-not-do)
 
 ## The pieces
 
 | Type | Is |
 |---|---|
-| `Tool` | A description for the model: `name`, `description`, `input_schema` (JSON Schema), and `strict` (svir 0.2.4) |
+| `Tool` | A description for the model: `name`, `description`, `input_schema` (JSON Schema), and `strict` |
 | `ToolCall` | A call the model made: `id`, `name`, and `arguments` as the raw JSON string it wrote |
 | `ToolResult` | The answer to one call: `call_id`, `content` (a string), and `is_error` for a failed call |
 | `Toolbox` | A trait: anything that lists tools and answers calls |
@@ -65,8 +64,8 @@ fn tools() -> Tools {
   into one struct.
 * **Deserializing is the validation.** Arguments that do not fit the type
   never reach the handler: the model gets a failed result,
-  `invalid arguments: ...`, and can try again. There is no separate JSON Schema validator, so a rule
-  the type does not express (a range, a pattern) is checked in the handler.
+  `invalid arguments: ...`, and can try again. A rule the type does not express
+  (a range, a pattern) is checked in the handler.
 * The schema is for the model and the type is for the handler. Keep them in
   agreement, or derive one from the other (below).
 * A tool added under a name already registered replaces the earlier one.
@@ -106,14 +105,14 @@ fn tools() -> Tools {
 The caller's crate needs `schemars = "1"` for the derive. `add` and
 `add_tool` can be mixed in one registry.
 
-`Tool::of::<T>(name, description)` (svir 0.2.4) is the description alone, with
-the schema derived the same way: for a tool that needs `strict`, or that is not
-in a registry.
+`Tool::of::<T>(name, description)` is the description alone, with the schema
+derived the same way: for a tool that needs `strict`, or that is not in a
+registry.
 
 ## Strict tools
 
-`Tool::strict(true)` (svir 0.2.4) asks the server to keep the arguments of a
-call to the schema exactly. Off by default.
+`Tool::strict(true)` asks the server to keep the arguments of a call to the
+schema exactly. Off by default.
 
 <!-- snippet: features="schemars" -->
 ```rust
@@ -159,64 +158,33 @@ fn tools() -> Tools {
 | `Result<T, E>` with `E: Display` | `T` as above, or a failed result whose content is `E` |
 
 A failure is a result too: `ToolResult::error(call_id, message)`, with
-`is_error` set and the message, nothing added, as its content. The same goes
-for an unknown tool name and for invalid arguments. So return `Err` with a
-message worth reading, not a panic: the model reads it and can correct
-itself.
+`is_error` set. The same goes for an unknown tool name and for invalid
+arguments. Return `Err` with a message worth reading, not a panic: the model
+reads it and can correct itself.
 
-Chat Completions and the Responses API have no field that marks a failed call,
-so the encoder sends `error: ` before the content: the model reads `error: no
-weather station in Atlantis`. The Messages API has one, `is_error`, and gets
-the content as it is. Two consequences:
-
-* Do not write the prefix by hand. `ToolResult::error(id, "error: ...")`
-  sends it twice; `ToolResult::new(id, "error: ...")` reads as a failure to
-  the model but not to code that tests `is_error`.
-* Code that inspects a result from `Tools` tests `result.is_error`, not
-  `content.starts_with("error:")`. Before 0.1.4 the prefix was in `content`.
+Chat Completions and the Responses API have no field for a failed call, so the
+encoder sends `error: ` before the content. Do not write the prefix by hand: it
+is sent twice, or `is_error` stays unset. Code that inspects a result tests
+`result.is_error`, not the text.
 
 Anything else is turned into one of these by the handler: serialize a struct
 with `serde_json::to_value`, or format it.
 
 ## The loop
 
-```rust
-use svir::prelude::*;
-
-/// A model that keeps calling tools is stopped after this many answers.
-const TURNS: usize = 8;
-
-async fn run(client: &Client, tools: &Tools, mut request: Request) -> Result<Completion, Error> {
-    for _ in 0..TURNS {
-        let done = client.complete(&request).await?;
-        if done.calls.is_empty() {
-            return Ok(done);
-        }
-
-        let results = tools.call_all(&done.calls).await;
-        request = request.assistant(done).tool_results(results);
-    }
-
-    Err(Error::new(ErrorKind::Unsupported).with_detail("the model kept calling tools"))
-}
-```
-
-The request passed in already carries the tools (`Request::tools(&tools)`)
-and the user's message. Four things keep the loop correct:
+The loop is in `SKILL.md`. Four things keep it correct:
 
 * **The assistant turn goes back first, then the results.**
   `request.assistant(done)` carries the calls and their IDs; each result
-  answers one ID. Leave either out and the model sees results for calls it
-  never made.
+  answers one ID. Without the turn the model sees results for calls it never
+  made, and most servers reject the request.
 * **Every call gets a result.** A model can ask for several tools at once;
   `call_all` answers them all, in order.
-* **Test `calls`, not `finish`.** An answer that stopped short has no calls,
-  and ends the loop as an answer: `FinishReason::Length`, or `Refusal` and
-  `SchemaMismatch` from the Messages API (svir 0.2.4). The calls it began are
-  in `cut_calls`, never to run (svir 0.1.7; on 0.1.6 they are in `calls`, so
-  test the finish too). The caller of the loop looks at `finish` to tell an
-  answer from one of these.
-* **The bound is yours.** So is what happens at the bound.
+* **Test `calls`, not `finish`**, to go on. An answer that stopped short has no
+  calls and ends the loop as an answer, so the caller of the loop looks at
+  `finish`.
+* **The bound is yours**, and so is what happens there. `ToolChoice::None` asks
+  for an answer without a call: one way to end.
 
 `call_all` runs the handlers one after another. For handlers that are slow
 and independent, call `tools.call(call)` for each and join the futures; keep
@@ -257,8 +225,7 @@ joining them is the decoder's work: use `Completion::calls`.
 
 ## Requiring or forbidding a call
 
-The model decides by default. `Request::tool_choice` (svir 0.1.5) decides
-instead:
+The model decides by default. `Request::tool_choice` decides instead:
 
 | `ToolChoice` | The model | Chat Completions | Responses API | Messages API |
 |---|---|---|---|---|
@@ -290,28 +257,18 @@ fn classify(ticket: &str) -> Request {
 ```
 
 * **A call that cannot be made fails before anything is sent**, with
-  `ErrorKind::Unsupported`: `Required` on a request with no tools ("a tool
-  call is required, and the request offers no tools"), or a named tool the
-  request does not offer ("a call is required of a tool the request does not
-  offer").
-* **Never dropped.** The compatibility retry keeps the choice; a server that
-  does not take it fails the request with `Unsupported` and its message.
-  LM Studio rejects a named tool with a 400; offer that one tool and use
-  `Required`. vLLM takes a choice only when started with a tool-call parser
-  (`--enable-auto-tool-choice --tool-call-parser ...`); without one, a
-  request with tools fails with a 400 unless its choice is `None`.
-* **A named tool's call finishes with `ToolCalls`.** vLLM finishes it with
-  `stop` on the wire, as OpenAI has been reported to; svir 0.1.6 reads the
-  calls and makes the finish `ToolCalls` (0.1.5 failed it with `Protocol`).
-* **Not checked.** A server may take the choice and not keep it: LM Studio
-  accepts `Required` and can answer with text and no call, llama.cpp does not
-  keep a named tool, and mlx-lm reads no tool choice at all. Test
-  `done.calls`, as the loop does; never assume the call is there.
-* **The choice stays on the request.** In a loop, a model required to call a
-  tool on every turn never answers. Once it has called, set it back:
+  `ErrorKind::Unsupported`: `Required` on a request with no tools, or a named
+  tool the request does not offer.
+* **Never dropped.** A server that does not take the choice fails the request
+  with `Unsupported` and its message. LM Studio rejects a named tool: offer that
+  one tool and use `Required`. vLLM needs a tool-call parser
+  (`--enable-auto-tool-choice --tool-call-parser ...`), or a request with tools
+  fails unless its choice is `None`.
+* **Not checked.** LM Studio accepts `Required` and can answer with text,
+  llama.cpp does not keep a named tool, and mlx-lm reads no tool choice. Test
+  `done.calls`; never assume the call is there.
+* **The choice stays on the request.** Once the model has called, set it back:
   `request.assistant(done).tool_results(results).tool_choice(ToolChoice::Auto)`.
-* `None` keeps the tools in the request and asks for an answer without a
-  call: one way to end a loop at its bound.
 * For an answer as JSON, `response_format` with a `Schema` is the direct
   route; a required tool call is the route on a server without structured
   output. See `requests.md`.
@@ -382,31 +339,9 @@ impl Toolbox for Notes {
 * `call_all` comes with the trait, and `Request::tools(&notes)` works for any
   `Toolbox`.
 
-## Without a registry
-
-`ToolCall::parse::<T>()` deserializes the arguments for code that dispatches
-by hand:
-
-```rust
-use serde::Deserialize;
-use svir::prelude::*;
-
-#[derive(Deserialize)]
-struct Lookup {
-    id: u64,
-}
-
-fn answer(call: &ToolCall) -> ToolResult {
-    match call.parse::<Lookup>() {
-        Ok(args) => ToolResult::new(&call.id, format!("order {} is shipped", args.id)),
-        Err(error) => ToolResult::error(&call.id, format!("invalid arguments: {error}")),
-    }
-}
-```
-
-A model that calls a tool with no arguments may send an empty string, which
-is not JSON. `Tools` reads it as `{}`; hand-written dispatch has to allow
-for it.
+Code that dispatches by hand uses `ToolCall::parse::<T>()` the same way. A model
+that calls a tool with no arguments may send an empty string, which is not
+JSON: `Tools` reads it as `{}`, and hand-written dispatch has to allow for it.
 
 ## What svir does not do
 
