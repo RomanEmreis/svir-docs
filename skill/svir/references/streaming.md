@@ -47,16 +47,16 @@ After `Completed`, or after an `Err`, `next()` returns `None`. `Event` is
 
 | Field | Type | Holds |
 |---|---|---|
-| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, `Refusal`, or `SchemaMismatch` (svir 0.2.4) |
+| `finish` | `FinishReason` | `Stop`, `ToolCalls`, `Length`, `ContentFilter`, `Refusal`, or `SchemaMismatch` |
 | `text` | `String` | The answer, exactly as sent |
-| `reasoning` | `Vec<Reasoning>` | Reasoning: one entry per source from Chat Completions, one per reasoning item from the Responses API, one per thinking block from the Messages API |
+| `reasoning` | `Vec<Reasoning>` | One entry per source from Chat Completions, per reasoning item from the Responses API, per thinking block from the Messages API |
 | `calls` | `Vec<ToolCall>` | Complete tool calls, in order. Empty when the answer stopped short |
-| `cut_calls` | `Vec<ToolCallDelta>` | The calls of an answer that stopped short, as far as they arrived: with a `Length` finish (svir 0.1.7), and from the Messages API with `Refusal` or `SchemaMismatch` (svir 0.2.4). Never to run |
-| `parts` | `Vec<Part>` | The text, reasoning, and calls in wire order, from the Messages API (svir 0.2) and the Responses API (svir 0.2.2); empty from Chat Completions. `request.assistant(done)` uses it |
+| `cut_calls` | `Vec<ToolCallDelta>` | The calls of an answer that stopped short, as far as they arrived: with a `Length` finish, and from the Messages API with `Refusal` or `SchemaMismatch`. To show or record, never to run |
+| `parts` | `Vec<Part>` | The text, reasoning, and calls in wire order; empty from Chat Completions. `request.assistant(done)` uses it |
 | `usage` | `Option<Usage>` | Token counts, when the server reported them |
 | `timing` | `Option<Timing>` | When the first and last visible tokens arrived |
-| `request_id` | `Option<String>` | The provider's ID of the response, when it sent one (svir 0.2.3); see `errors.md` |
-| `left_out` | `LeftOut` | The optional fields the server refused and the request went without, `reasoning` and `usage` (svir 0.2.5); see `client.md` |
+| `request_id` | `Option<String>` | The provider's ID of the response, when it sent one; see `errors.md` |
+| `left_out` | `LeftOut` | The optional fields the server refused and the request went without, `reasoning` and `usage`; see `client.md` |
 
 Act on `finish`:
 
@@ -87,44 +87,17 @@ fn describe(done: &Completion) -> &'static str {
 }
 ```
 
-A `ContentFilter` finish can come after the whole answer: Azure OpenAI's
-asynchronous content filter streams the answer before vetting it, and reports
-a block afterwards, even after the model's own `stop`. Text before a block may
-hold what was blocked in Azure's default mode too. Code that shows the deltas
-as they arrive takes the text down on this finish; leaving it up with a note
-keeps showing what the filter blocked.
-
-A `Refusal` finish (svir 0.1.5) means the model would not answer, and the
-text is its refusal. Chat Completions sends it in `refusal` in place of
-`content`, with a `stop` finish on the wire; svir streams it as `Event::Text`
-and makes the finish `Refusal`, so a chat shows it with no code of its own
-and code that asked for JSON learns the text is not JSON. A refusal the
-content filter stopped is `ContentFilter`. Do not look for a `refusal` field
-on the completion: there is none. A Responses API refusal is this finish
-too, with the refusal as the text, and so is the Messages API's `refusal`
-stop reason, with the text that streamed before it kept and any calls in
-`cut_calls` (svir 0.2.4; before, a refusal with calls was `Protocol`).
-
-A `SchemaMismatch` finish (svir 0.2.4) means the answer never matched the
-schema it was held to, of a strict tool or of the response format: the newest
-Claude models end an answer with `schema_enforcement_failed` then. The text may
-be JSON cut short, and the calls, whole ones included, are in `cut_calls`. The
-answer is billed, and `usage` is kept. Discard it, leave it out of the
-conversation, and send the same request again, a bounded number of times: svir
-does not, and neither does `Retry`. On an older lock file it is the error
-`Unsupported`.
-
-A `Length` finish can cut tool calls short: their arguments, their name, even
-their ID. svir 0.1.7 leaves `calls` empty then, and puts each call the
-answer began in `cut_calls`: a `ToolCallDelta` with its index, its ID and
-name only if they arrived, and its arguments as received. Show or record
-them; do not run them, and do not build a `ToolCall` from one.
-`request.assistant(done)` leaves them out, so the next request can ask the
-model to go on. On a lock file on 0.1.6 such calls are in `calls`: check the
-finish before running them.
-
-`done.parse::<T>()` reads an answer asked for as JSON into a type, and only
-when `finish` is `Stop`; see `requests.md`.
+* **`ContentFilter` can come after the whole answer.** Azure OpenAI's
+  asynchronous filter vets the answer after streaming it, even after the
+  model's own `stop`. Code that shows the deltas takes the text down on this
+  finish; a note next to it keeps showing what the filter blocked.
+* **`Refusal` has no field of its own.** The refusal is the text, and arrives as
+  `Event::Text`, so a chat shows it with no code of its own.
+* **After a `SchemaMismatch`**, leave the answer out of the conversation and send
+  the same request again, a bounded number of times: neither svir nor `Retry`
+  does. The answer is billed, and `usage` is kept.
+* **After a `Length`**, `request.assistant(done)` leaves the cut calls out, so
+  the next request can ask the model to go on.
 
 ## Streaming and keeping the answer
 
@@ -167,32 +140,22 @@ Servers carry reasoning in several ways, and svir reads all of them into
 
 | `ReasoningSource` | Where it was |
 |---|---|
-| `ReasoningContent` | The `reasoning_content` field, or the same text in both `reasoning_content` and `reasoning` (mlx-vlm sends both; svir 0.1.6 reads it once) |
+| `ReasoningContent` | The `reasoning_content` field, or the same text in both `reasoning_content` and `reasoning`, read once |
 | `Reasoning` | The `reasoning` field |
 | `Think` | `<think>...</think>` inside the answer text |
-| `Thinking` | A Messages API thinking block, with its `signature` (svir 0.2) |
-| `RedactedThinking` | A redacted Messages API thinking block: no text, its encrypted data in `signature` (svir 0.2) |
-| `Encrypted` | A Responses API reasoning item: its text where the server returns one, its encrypted content in `signature`, its ID in `id` (svir 0.2.2) |
+| `Thinking` | A Messages API thinking block, with its `signature` |
+| `RedactedThinking` | A redacted Messages API thinking block: no text, its encrypted data in `signature` |
+| `Encrypted` | A Responses API reasoning item: its text where the server returns one, its encrypted content in `signature`, its ID in `id` |
 
 `signature` and `id` are what the server needs back, unchanged: keep them,
-never show them. A thinking block's text may be empty when the server hides
-it; a redacted block emits no event. A reasoning item of the hosted Responses
-API has no text either, since svir asks for no summary.
+never show them. The text of a thinking block or a reasoning item may be empty:
+the hosted Responses API returns none.
 
-Inline `<think>` tags are split out of the text by default, so reasoning is
-not shown as the answer even when a server has no reasoning parser.
-`.think(Think::Keep)` on the client builder leaves the tags in the text.
-
-A `</think>` with no `<think>` before it stays in the text. A chat template
-can open the tag in the prompt; a server without a reasoning parser then
-sends the reasoning as the answer, ending in a lone `</think>`, and svir has
-streamed it as text before the marker arrives. The fix is on the server:
-vLLM's `--reasoning-parser`, llama.cpp's default `--reasoning-format`.
-
-`Completion::reasoning` has one entry per source, in order of first
-appearance, with the pieces joined, from Chat Completions, one entry per
-reasoning item from the Responses API, and one entry per block from the
-Messages API.
+Inline `<think>` tags are split out of the text by default;
+`.think(Think::Keep)` on the client builder leaves them in. A `</think>` with no
+`<think>` before it stays in the text: the chat template opened the tag in the
+prompt, and the server has no reasoning parser. Turn it on: vLLM's
+`--reasoning-parser`, llama.cpp's default `--reasoning-format`.
 
 ## Usage and speed
 
@@ -216,20 +179,16 @@ fn report(done: &Completion) {
 }
 ```
 
-* Usage is asked for by default. A server that does not report it leaves
-  `usage` as `None`; the answer is still complete. Never `unwrap` it.
-* `usage.total` and `usage.reasoning` are present only when the server sent
-  them.
-* `usage.cache_read` and `usage.cache_write` (svir 0.2.4) are the tokens read
-  from the server's prompt cache and written to it, from all three wire APIs.
-  Both are within `usage.input`, the whole prompt: never add them to it.
-  `Some(0)` is a reported zero, `None` a count the server did not send. The
-  Messages API caches only what a request asks it to; see `anthropic.md`.
-* `tokens_per_second()` runs from the first visible token to the last, so the
-  wait before the first token does not drag it down. It is `None` for a
-  single token or a window under 50 ms: there is no honest rate then.
+* A server that does not report usage leaves it `None`, and the answer is still
+  complete. Never `unwrap` it.
+* `total` and `reasoning` are there only when the server sent them.
+* `cache_read` and `cache_write` are within `usage.input`, the whole prompt:
+  never add them to it. `Some(0)` is a reported zero, `None` a count the server
+  did not send.
+* `tokens_per_second()` runs from the first visible token to the last. It is
+  `None` for a single token or a window under 50 ms.
 * `timing.first_token` is measured from the start of the response, not from
-  the call. Time the call itself for time-to-first-token as a user feels it.
+  the call. Time the call itself for the wait a user feels.
 
 ## Cancelling and deadlines
 
@@ -253,9 +212,8 @@ async fn bounded(client: &Client, request: &Request) -> Result<Completion, Error
 }
 ```
 
-For deadlines on every call of a client (first token, silence, the whole
-answer), use the `Timeout` layer instead; see `client.md`. The client has
-one built in: a server that sends nothing for 5 minutes fails the call.
+For deadlines on every call of a client, use the `Timeout` layer instead; see
+`client.md`.
 
 ## Strict and lenient
 
@@ -270,37 +228,22 @@ make the answer wrong.
 | Data that is not JSON, or invalid UTF-8 | `Protocol` | Skipped, or replaced lossily |
 | A changing `id` or `model`, usage reported twice or incomplete | `Protocol` | Tolerated |
 | More than one choice | `Unsupported` | The first is read |
-| A finish reason svir does not know (`content_filter` is known), or content after the finish reason | `Unsupported` | `Unsupported` |
+| A finish reason svir does not know, or content after the finish reason | `Unsupported` | `Unsupported` |
 
-Both modes enforce the limits, fail a stream that ends early, and refuse
-tool calls that are inconsistent (missing or duplicate IDs, a gap in the
-indices, a `tool_calls` finish with no calls, calls with a `content_filter`
-finish). Calls with a `stop` finish, as vLLM sends a named tool's call, are
-an answer of calls: the finish is `ToolCalls` (svir 0.1.6). A refusal is read in
-both modes; an answer that is both content and a refusal, or a refusal with
-tool calls, is `Protocol` in both, but on the Messages API (below).
+Both modes enforce the limits, fail a stream that ends early, and refuse an
+answer that contradicts itself: tool calls with missing or duplicate IDs, calls
+with a `content_filter` finish, content next to a refusal, a second stop reason
+that differs from the first, or a call marked incomplete in a response that
+completed. Calls with a `stop` finish, as vLLM sends a named tool's call, are
+an answer of calls: the finish is `ToolCalls`.
 
-Azure OpenAI's prompt report (no choices, `prompt_filter_results`) and the
-annotations of its asynchronous content filter (`content_filter_offsets`, no
-delta) carry nothing of the answer and are skipped in both modes. An
-annotation that blocks, by a `content_filter` finish or a verdict marked
-`filtered: true`, makes the finish `ContentFilter`, even after the model's
-`stop`.
-
-The Messages decoder (svir 0.2) skips event types and fields it does not
-know in both modes, as the API's versioning policy asks; a block type or a
-delta type it does not know is `Unsupported` in strict mode and skipped in
-lenient mode. A delta for a block that is not open, of the wrong type, or a
-block out of order is `Protocol` in both. Stop reasons: `end_turn` and
-`stop_sequence` are `Stop`, `tool_use` is `ToolCalls`, `max_tokens` and
-`model_context_window_exceeded` are `Length`, `refusal` is `Refusal`,
-`schema_enforcement_failed` is `SchemaMismatch` (svir 0.2.4), and `pause_turn`
-or an unknown one is `Unsupported`. A refusal with tool calls is not an error
-there: the calls are in `cut_calls`.
+The Messages and Responses decoders skip event types and fields they do not
+know in both modes, as those APIs ask. A block, item, or delta type they do not
+know is `Unsupported` in strict mode and skipped in lenient mode.
 
 Choose strict for a server under your control, and to find out what a new
 server actually sends. Choose lenient for a server with extensions you do
-not need. Lenient is not a fix for an error you have not read.
+not need.
 
 ## Limits
 
@@ -326,10 +269,9 @@ fn tuned() -> Result<Client, Error> {
 }
 ```
 
-The wire limit counts the event stream, which spends a few hundred bytes on
-every token: 64 MiB is about a quarter of a million tokens. The decoder keeps
-the answer, not the wire bytes, so the limit guards against a server that
-never ends rather than against memory use.
+64 MiB on the wire is about a quarter of a million tokens. Two bounds are
+fixed: an answer from the Messages or Responses API has at most 16,384 parts,
+and a model listing has bounds of its own; see `client.md`.
 
 ## When the stream fails
 
@@ -337,15 +279,6 @@ An error is the last item of the stream. What arrived before it is a partial
 answer: fine to have shown, wrong to treat as complete, and its tool calls
 must not be run.
 
-| Kind | What happened |
-|---|---|
-| `TruncatedStream` | The connection closed before the answer finished |
-| `Timeout` | The server went silent, or a deadline passed |
-| `Server` | The server reported a failure inside the stream |
-| `ContextOverflow` | The server said, inside the stream, that the request does not fit |
-| `Protocol`, `Unsupported` | The stream is malformed, or uses something svir does not read |
-| `ResponseLimit` | A limit above was reached |
-
-Nothing of this is retried by svir, and the `Retry` layer leaves a started
-answer alone: the user has already seen part of it. Sending the request again
-is the application's call. See `errors.md`.
+The kind says what happened; see `errors.md`. Nothing of this is retried by
+svir, and the `Retry` layer leaves a started answer alone. Sending the request
+again is the application's call.

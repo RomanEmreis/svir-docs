@@ -4,7 +4,7 @@ A model-neutral [Agent Skill](https://agentskills.io/specification) for
 talking to LLMs from Rust with the
 [svir](https://github.com/RomanEmreis/svir) crate.
 
-Covers svir **0.2.6** (MSRV 1.85, edition 2024): OpenAI-compatible Chat
+Covers svir **0.2.7** (MSRV 1.85, edition 2024): OpenAI-compatible Chat
 Completions, the OpenAI Responses API, and the Anthropic Messages API,
 streamed.
 
@@ -12,21 +12,28 @@ streamed.
 svir/
 |-- SKILL.md                    the entrypoint the agent loads
 `-- references/
-    |-- requests.md             the system prompt, messages, attachments, reasoning effort, structured output, conversations, an instruction midway
+    |-- requests.md             the system prompt, messages, attachments, reasoning effort, structured output, conversations, messages from elsewhere
     |-- streaming.md            events, the completion and its finish reasons, usage and speed, cancelling, strict and lenient, limits
     |-- tools.md                Tool, the Tools registry, schemas from types, strict tools, the loop, tool choice, a Toolbox of one's own
     |-- client.md               base URL, API keys, timeouts, layers, TLS, a custom HTTP backend, tests with svir::testing
     |-- responses.md            the Responses API: Client::openai_responses, nothing stored, encrypted reasoning sent back
     |-- anthropic.md            the Messages API: Client::anthropic, max_tokens, effort, thinking sent back, prompt caching, stop reasons
     |-- codec.md                a proxy that relays the stream, Encoder and Decoder alone
-    |-- errors.md               error kinds, and symptom -> cause at runtime and at compile time
-    `-- migration.md            what changes when a project upgrades, release by release
+    |-- errors.md               error kinds, retrying, the request ID, the server's message
+    |-- troubleshooting.md      symptom -> cause, at runtime and at compile time
+    `-- migration.md            what changes when a project upgrades (in the archive only)
 ```
 
 `SKILL.md` is deliberately short: it establishes the version and the feature
 set, lists the places where habit from other LLM SDKs produces wrong svir
 code, and routes to one reference file. The agent loads the rest only when
 the task calls for it.
+
+`migration.md` is the
+[Migration](https://romanemreis.github.io/svir-docs/docs/reference/migration)
+page of the site. Only the archive from the site contains it. If you copy this
+directory from the repository, the agent opens the page by the link in
+`SKILL.md`.
 
 ## Install
 

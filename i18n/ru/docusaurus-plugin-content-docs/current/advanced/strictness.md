@@ -76,6 +76,8 @@ Messages API обещает добавлять типы событий и пол
 | Второй `message_start` или блоки до первого | `Protocol` | Допускается |
 | Дельта для неоткрытого блока, дельта не того типа или блок не по порядку | `Protocol` | `Protocol` |
 | Причина остановки, которой svir не знает, включая `pause_turn` | `Unsupported` | `Unsupported` |
+| Вторая причина остановки, не такая, как первая | `Protocol` | `Protocol` |
+| Блок после причины остановки | `Unsupported` | `Unsupported` |
 
 Его причины остановки соответствуют тем же завершениям: `end_turn` и
 `stop_sequence` — это `Stop`, `max_tokens` и `model_context_window_exceeded` —
@@ -98,10 +100,13 @@ Responses API часто добавляет типы событий, больш�
 | Второй `response.created` или элементы до первого | `Protocol` | Допускается |
 | Дельта для неоткрытого элемента, дельта не того типа или элемент не по порядку | `Protocol` | `Protocol` |
 | Причина остановки, которой svir не знает | `Unsupported` | `Unsupported` |
+| Вызов с пометкой `incomplete` в завершённом ответе | `Protocol` | `Protocol` |
 
 `response.completed` — это `Stop` или `ToolCalls` для ответа из вызовов, а
 отказ — `Refusal`; `response.incomplete` — это `Length` из-за
-`max_output_tokens` и `ContentFilter` из-за `content_filter`. К вызовам
+`max_output_tokens` и `ContentFilter` из-за `content_filter`. Если в
+`response.completed` сам ответ говорит, что он неполный или завершился сбоем,
+верят ответу, поэтому его вызовы никогда не отдаются на выполнение. К вызовам
 инструментов те же правила, что и в Chat Completions.
 
 ### Что выбрать {/* #which-to-choose */}
@@ -144,6 +149,10 @@ fn tuned() -> Result<Client, Error> {
 каждый токен: 64 МиБ — это примерно четверть миллиона токенов. Декодер
 хранит ответ, а не байты с провода, так что лимит защищает от сервера, который
 никогда не заканчивает, а не от расхода памяти.
+
+Две рамки фиксированы. В ответе Messages API или Responses API не больше 16 384
+[частей](../basics/answers#the-completion), а у
+[списка моделей](../client/configuration#listing-models) рамки свои.
 
 ## Inline-теги `<think>` {/* #inline-think-tags */}
 

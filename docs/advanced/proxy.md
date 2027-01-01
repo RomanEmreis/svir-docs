@@ -84,6 +84,9 @@ a WebSocket, anything that takes bytes.
   for `raw.left_out()`, the fields the request
   [went without](../client/configuration#what-an-answer-went-without).
 - `send` does not pass through [layers](../client/layers): they work on events.
+- **A message the browser sent as JSON is not yours.** It can name a file on
+  the proxy's disk, or claim the `system` role; see
+  [Messages from elsewhere](../basics/conversations#messages-from-elsewhere).
 
 ## Answering with the upstream's status
 

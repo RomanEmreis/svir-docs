@@ -41,8 +41,8 @@ the server's message, so it is safe to log.
 | `Server` | no | The server reported a failure inside the stream | Read `server_message()`; the server's logs say more |
 | `Protocol` | no | A malformed or inconsistent response | Report it, with the raw stream |
 | `Unsupported` | no | Something svir or the wire API cannot represent, such as a Messages request without `max_tokens`; a tool call required that the request cannot make; an unexpected status; a response that is not an event stream | See [Troubleshooting](./troubleshooting) |
-| `ResponseLimit` | no | The response passed a configured [limit](./advanced/strictness#limits) | Raise `Limits` on purpose |
-| `Attachment` | no | A file could not be read, is not what it claims, or changed | Fix the file or its media type; `part()` says which |
+| `ResponseLimit` | no | The response passed a [limit](./advanced/strictness#limits) | Raise `Limits` on purpose, where the limit is one of them |
+| `Attachment` | no | A file could not be read, is not a regular file, is not what it claims, or changed; or the client [reads no paths](./basics/conversations#messages-from-elsewhere) | Fix the file or its media type; `part()` says which |
 | `Config` | no | The URL, the key source, or a header is not acceptable | Fix the builder call |
 
 `ErrorKind` is `#[non_exhaustive]`: a `match` needs a wildcard arm. A context
@@ -169,6 +169,11 @@ says the prompt is too long, as the Messages API does.
 It is kept out of `Display` and `Debug` on purpose. A server's message can
 quote the prompt, a file name, or an internal address, and those do not belong
 in logs. Show it to the person who made the request; log `error.to_string()`.
+
+Some servers repeat the key they refused. In the message of an error response,
+`<withheld>` stands where the API key or the value of a header you added was
+repeated whole, if it has 16 characters or more. A message inside the stream is
+kept as the server sent it.
 
 ```rust
 use svir::prelude::*;

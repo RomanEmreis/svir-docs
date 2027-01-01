@@ -82,6 +82,9 @@ async fn relay(
   относится к `raw.left_out()` — полям, без которых
   [обошёлся запрос](../client/configuration#what-an-answer-went-without).
 - `send` не проходит через [слои](../client/layers): они работают с событиями.
+- **Сообщение, которое браузер прислал в JSON, — не ваше.** Оно может назвать
+  файл на диске прокси или объявить себя ролью `system`; см.
+  [Сообщения со стороны](../basics/conversations#messages-from-elsewhere).
 
 ## Ответ со статусом сервера сверху {/* #answering-with-the-upstreams-status */}
 

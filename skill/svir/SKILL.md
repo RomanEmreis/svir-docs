@@ -1,12 +1,13 @@
 ---
 name: svir
-description: Talk to LLMs from Rust with the svir crate -- whole and streamed answers from OpenAI-compatible servers (LM Studio, llama.cpp, vLLM, mlx-lm, mlx-vlm, hosted endpoints), from the OpenAI Responses API (nothing stored, encrypted reasoning sent back), and from the Anthropic Messages API (Claude: signed thinking sent back, prompt caching), tool calling and its loop, a tool call required or forbidden, structured output (JSON to a schema, parsed into a type), image and file attachments, reasoning, typed errors, retries and timeouts as layers, relaying a model's event stream through a proxy, the Chat Completions, Responses, and Messages codecs on their own, and tests against a scripted model server. Use whenever Rust code depends on `svir`, whenever the task is to call a model, stream its answer, give it tools, get JSON out of it or relay its stream from Rust through an OpenAI-compatible endpoint, the OpenAI Responses API, or the Anthropic API, when upgrading svir, and when reviewing or debugging such code.
+description: Call LLMs from Rust with the svir crate. Covers whole and streamed answers, tool calling and its loop, structured output, image and file attachments, reasoning, prompt caching, typed errors, retries and timeouts, relaying a stream through a proxy, and tests against a scripted model server, over OpenAI-compatible Chat Completions (LM Studio, llama.cpp, vLLM, mlx-lm, hosted endpoints), the OpenAI Responses API, and the Anthropic Messages API. Use whenever Rust code depends on `svir`, whenever the task is to call a model from Rust through one of these APIs, and when upgrading, reviewing, or debugging such code.
 license: MIT OR Apache-2.0
 metadata:
-  svir-version: "0.2.6"
+  svir-version: "0.2.7"
   msrv: "1.85"
   edition: "2024"
   wire-api: "OpenAI-compatible Chat Completions, OpenAI Responses, and Anthropic Messages, streaming"
+  docs: "https://romanemreis.github.io/svir-docs/"
   api-reference: "https://docs.rs/svir"
   repository: "https://github.com/RomanEmreis/svir"
 ---
@@ -16,21 +17,14 @@ metadata:
 `svir` is the wire protocol between an application and a model server: types,
 an encoder, a decoder, a transport, and the compatibility handling real
 servers need. Layers (middleware) and tool sets sit on top, opt-in. It is
-**not** an agent framework: there is no agent loop, no session history, no
-storage, and no MCP. Those are a few lines of the caller's code, and this
-skill shows them.
+**not** an agent framework: the agent loop, the session history, storage, and
+MCP belong to the caller's code.
 
-**This skill describes svir 0.2.6, which speaks three wire APIs behind the same
-types: OpenAI-compatible Chat Completions, the OpenAI Responses API, and the
-Anthropic Messages API, always streamed.** For a project on an older
-release, read `references/migration.md` first. Its shape is unlike the LLM SDKs most code was
-written against. The conversation is the request, the system prompt is a field,
-the answer is one stream whose last item is the whole answer, and an error is a
-kind to match on. Code written from habit -- the system prompt as the first
-message, `choices[0].delta.content`, a client that remembers the chat -- does
-not compile here, or compiles and is rejected or loses tool calls. The
-[Non-negotiables](#non-negotiables) are the places where that happens. Read
-them before writing code.
+**This skill describes svir 0.2.7.** Its shape is unlike the LLM SDKs most code
+was written against: the conversation is the request, the system prompt is a
+field, the answer is one stream whose last item is the whole answer, and an
+error is a kind to match on. The [Non-negotiables](#non-negotiables) are the
+places where habit compiles and then goes wrong. Read them before writing code.
 
 ## Step 1 -- establish the version and the features
 
@@ -39,38 +33,19 @@ cargo add svir --features tls-ring
 cargo add tokio --features macros,rt-multi-thread
 ```
 
-Without a TLS feature the client speaks plain HTTP only, which is enough for
-a server on loopback. A hosted API needs `tls-ring` (or `tls-aws-lc`).
-
-In an existing project, read `Cargo.toml` first:
+In an existing project, read `Cargo.toml` and `Cargo.lock` first:
 
 | What you find | What it means |
 |---|---|
-| `svir = "0.2"` and no `features` key | The client over plain HTTP: everything here except HTTPS, `Tools::add`, `Tool::of`, `Schema::of`, and the `Trace` layer |
-| `features = ["tls-ring"]` or `["tls-aws-lc"]` | HTTP and HTTPS, with that rustls crypto provider |
-| `svir = "0.1"`, `features = ["tls"]`, or a lock file on 0.1.x | An older API: TLS on by default as `tls`, no Messages API, no `parts` or `signature`. Read `references/migration.md` before writing code |
-| `features = ["schemars"]` | `Tools::add` and `Tool::of`, which derive a tool's input schema from its argument type, and `Schema::of`, which derives an answer's schema from a type |
-| `features = ["tracing"]` | The `Trace` layer |
-| `features = ["testing"]`, under `[dev-dependencies]` | `svir::testing`: a scripted model server for tests. Read `references/client.md` |
-| A lock file on 0.2.0 to 0.2.5 | No prompt caching, no `Message::system`; before 0.2.5 also no `left_out`; before 0.2.4 also no strict tools, no cached tokens in `Usage`, no `FinishReason::SchemaMismatch`; before 0.2.3 also no request IDs, no `Retry::jitter`; before 0.2.2 also no Responses API, no `svir::testing`, no `error.part()`. Read `references/migration.md` |
-| `default-features = false` | Types and the codecs only: no `Client`, no `EventStream`, no layers, no attachments read from disk. Read `references/codec.md` |
+| `svir = "0.2"`, no `features` | The client over plain HTTP, enough for a server on loopback. A hosted API needs `tls-ring` or `tls-aws-lc` |
+| `schemars` | `Tools::add`, `Tool::of`, and `Schema::of`, which derive a schema from a type. The caller's crate needs `schemars = "1"` too |
+| `tracing` | The `Trace` layer |
+| `testing`, under `[dev-dependencies]` | `svir::testing`, a scripted model server |
+| `default-features = false` | Types and the codecs only: no `Client`, no layers, no files read from disk. See `references/codec.md` |
+| A lock file on an older svir | Read the sections of `references/migration.md` above that version: what they describe is not there yet. A name from this skill that does not compile is newer than the lock file. Within 0.2, `cargo update -p svir` changes no more than those sections list; 0.1 also named its TLS feature `tls` |
 
-What else the caller's crate needs, and when:
-
-| For | Add |
-|---|---|
-| Any use of `Client` | `tokio` with a runtime; svir's client runs on Tokio |
-| Typed tool arguments, `Completion::parse` | `serde` with `derive` |
-| A tool schema written by hand | `serde_json` |
-| `Tools::add`, `Tool::of`, `Schema::of` | `schemars = "1"` next to svir's `schemars` feature; another major version's `JsonSchema` is a different trait |
-| A custom HTTP backend | `bytes` and `futures-core` |
-
-One more check when the build already has rustls through another crate, such
-as reqwest: if that crate uses the aws-lc-rs provider, take svir with
-`features = ["tls-aws-lc"]`. With both providers compiled in, rustls has no
-default one, and code elsewhere that calls `ClientConfig::builder()` panics
-with "no process-level CryptoProvider available". svir itself always passes
-its provider explicitly.
+Typed tool arguments and `Completion::parse` also need `serde` with `derive`,
+and a schema written by hand needs `serde_json`.
 
 ## Step 2 -- route to the reference you need
 
@@ -78,15 +53,16 @@ Each file is self-contained; load only what the task calls for.
 
 | The task | Read |
 |---|---|
-| Building a request: the system prompt, messages, images and text files, reasoning effort, sampling, an answer as JSON to a schema, keeping a conversation, an instruction midway | `references/requests.md` |
-| Reading an answer: events, the completion and its finish reasons (a refusal among them), reasoning, usage and speed, cancelling, strict and lenient decoding, limits | `references/streaming.md` |
-| Tools: describing them, the `Tools` registry, typed arguments, the loop, requiring or forbidding a call, a `Toolbox` of one's own | `references/tools.md` |
-| The client: base URL, API keys, a gateway's extra headers, timeouts, retries and other layers, TLS, a custom HTTP backend, listing models, tests with `svir::testing` | `references/client.md` |
-| The OpenAI Responses API: `Client::openai_responses(url)`, nothing stored on the server, encrypted reasoning sent back, function tools only, how it ends, its errors | `references/responses.md` |
-| The Anthropic Messages API: `Client::anthropic()`, `max_tokens`, effort as adaptive thinking, thinking sent back, prompt caching, stop reasons, its errors | `references/anthropic.md` |
-| A proxy that relays the stream; svir under another HTTP stack; `Encoder` and `Decoder` alone | `references/codec.md` |
-| An error kind, a failure to explain, a compile error on code that "should work" | `references/errors.md` |
-| A project on an older svir, or an upgrade | `references/migration.md` |
+| Building a request: messages, images and text files, reasoning effort, sampling, an answer as JSON to a schema, a conversation, storing one | `references/requests.md` |
+| Reading an answer: events, the completion, finish reasons, reasoning, usage, cancelling, strict and lenient decoding, limits | `references/streaming.md` |
+| Tools: the `Tools` registry, typed arguments, strict tools, requiring or forbidding a call, a `Toolbox` of one's own | `references/tools.md` |
+| The client: base URL, keys, headers, timeouts, retries and other layers, TLS, a custom HTTP backend, listing models, tests | `references/client.md` |
+| The OpenAI Responses API, `Client::openai_responses(url)` | `references/responses.md` |
+| The Anthropic Messages API, `Client::anthropic()`, prompt caching | `references/anthropic.md` |
+| A proxy that relays the stream; `Encoder` and `Decoder` alone | `references/codec.md` |
+| Acting on an error: kinds, retrying, the request ID, the server's message | `references/errors.md` |
+| A message or a symptom to explain, at runtime or from the compiler | `references/troubleshooting.md` |
+| An upgrade, or code written for an older svir | `references/migration.md`. If the file is not there, open [its source](https://raw.githubusercontent.com/RomanEmreis/svir-docs/main/docs/reference/migration.md) |
 
 ## A call that works
 
@@ -118,22 +94,15 @@ async fn main() -> Result<(), Error> {
 }
 ```
 
-What this shows and every svir program repeats:
-
-* `Client::openai(url)` returns a builder; `build()` validates the URL and the
-  key and returns the client. The URL is the server's base, with or without
-  `/v1`.
-* The model is the ID the server lists (`client.list_models()`), not a family
+* The URL is the server's base, with or without `/v1`. `build()` checks it and
+  the key.
+* The model is an ID the server lists (`client.list_models()`), not a family
   name.
-* `complete` and `stream` take the request by reference or by value. The
-  client keeps no conversation: the request is the conversation.
-* `stream.next()` is a method of `EventStream`; no `StreamExt` import is
-  needed.
-* The same code talks to the OpenAI Responses API with
-  `Client::openai_responses(url)`; see `references/responses.md`. It talks to
-  the Anthropic Messages API with `Client::anthropic()` (and `.base_url(..)`
-  for another server), once every request sets `max_tokens`; see
-  `references/anthropic.md`.
+* `next()` is a method of `EventStream`: no `StreamExt` is needed.
+* The same code talks to the other two APIs with another constructor:
+  `Client::openai_responses(url)`, or `Client::anthropic()`.
+* Build one `Client` and clone it: clones share the connection pool and what
+  was learned about the server.
 
 ## A tool loop that works
 
@@ -150,11 +119,12 @@ struct City {
 async fn weather(args: City) -> Result<String, String> {
     match args.city.to_lowercase().as_str() {
         "oslo" => Ok("4 C, light snow".to_owned()),
+        // The model reads the error, and can correct itself.
         _ => Err(format!("no weather station in {}", args.city)),
     }
 }
 
-async fn answer(client: &Client, question: &str) -> Result<String, Error> {
+async fn answer(client: &Client, question: &str) -> Result<Completion, Error> {
     let describe = Tool::new("weather", "The weather in a city right now.").schema(json!({
         "type": "object",
         "properties": {"city": {"type": "string"}},
@@ -164,13 +134,14 @@ async fn answer(client: &Client, question: &str) -> Result<String, Error> {
 
     let mut request = Request::new("qwen3-27b").tools(&tools).user(question);
 
-    // The loop is the caller's, and so is its bound.
+    // The loop is the caller's, and so is its bound: a model can call tools forever.
     for _ in 0..8 {
         let done = client.complete(&request).await?;
         if done.calls.is_empty() {
-            return Ok(done.text);
+            return Ok(done);
         }
 
+        // The model's turn goes back first, with its calls and their IDs, then the results.
         let results = tools.call_all(&done.calls).await;
         request = request.assistant(done).tool_results(results);
     }
@@ -179,156 +150,94 @@ async fn answer(client: &Client, question: &str) -> Result<String, Error> {
 }
 ```
 
-`request.assistant(done)` puts the model's answer into the history with its
-tool calls, their IDs, and its reasoning; `tool_results` answers each call by
-ID. Both are needed, in that order: without them the model sees results for
-calls it never made, and most servers reject the request.
-
-A handler's `Err` reaches the model as a failed result,
-`ToolResult::error(call_id, message)`: `is_error` is set, Chat Completions
-and the Responses API send it as `error: <message>`, and the Messages API
-with its own `is_error`. A `Toolbox` of one's own returns
-`ToolResult::error` for a failure too; writing `error: ` into the content by
-hand sends the prefix twice, or leaves `is_error` unset.
+The loop is the same on all three wire APIs; the Messages API also needs
+`max_tokens` on the request.
 
 ## Non-negotiables
 
-Each one is a place where habit from another SDK produces code that does not
-compile, or compiles and misbehaves.
+1. **The system prompt is `Request::system(..)`, not a message.**
+   `Message::system(..)` is for an instruction given midway: as the first
+   message, the Messages API rejects it with a 400.
 
-1. **The system prompt is `Request::system(..)`, not a message.** Each wire
-   API puts it somewhere else. `Message::system(..)` (svir 0.2.6) is for an
-   instruction given midway: as the first message, the Messages API rejects
-   it with a 400.
+2. **The builder consumes the request.** `.user(..)`, `.assistant(..)`, and
+   `.tool_results(..)` return it, so a turn is `request = request.user(line);`.
 
-2. **`Event::Completed` is the last item and carries the whole answer.** Text,
-   reasoning, tool calls, usage, and timing are all in its `Completion`. Do
-   not assemble the answer from deltas; deltas are for display.
+3. **`Event::Completed` is the last item and carries the whole answer.** Deltas
+   are for display: do not assemble the answer or a tool call from them. A
+   stream that was cut short ends with an error and never completes.
 
-3. **A tool call is executable only from `Completion::calls`.**
-   `Event::ToolCallDelta` is a piece of a call for display. Its arguments are
-   incomplete JSON until the stream ends, and a stream cut short never
-   produces a completion at all. When the answer stopped short, `calls` is
-   empty: with a `Length` finish, and from the Messages API with `Refusal` or
-   `SchemaMismatch`. The calls it began are in `Completion::cut_calls`, for
-   display and records, never to run.
+4. **Run only what is in `Completion::calls`.** An answer that stopped short
+   has none: the calls it began are in `cut_calls`, never to run. So a loop
+   that ends because `calls` is empty still looks at `finish`, which can be
+   `Length`, `Refusal`, `ContentFilter`, or `SchemaMismatch`.
 
-4. **The builder consumes the request.** `request.user(..)`, `.assistant(..)`,
-   and `.tool_results(..)` take `self` and return it, so a conversation is
-   `request = request.user(line);`. Calling them and dropping the result
-   changes nothing.
+5. **Put the `Completion` itself back**, with `request.assistant(done)`. A turn
+   rebuilt from `done.text` loses the tool calls, and the reasoning items or
+   signed thinking blocks the Responses and Messages APIs expect back: the
+   next request is rejected.
 
-5. **Put the `Completion` itself back into the history**, with
-   `request.assistant(done)` or `Message::from(done)`. Rebuilding the
-   assistant turn from `done.text` loses the tool calls and their IDs, and,
-   from the Responses or Messages API, its reasoning items or signed thinking
-   blocks and their order, which the API checks: it rejects the
-   conversation.
+6. **A required tool call stays required.** `tool_choice` stays on the request,
+   so set it back to `ToolChoice::Auto` with the results, or the model never
+   answers. Nor is the choice checked: a local server may ignore it.
 
-6. **There is no agent loop.** Feeding tool results back is the caller's
-   loop, as above. Bound it: a model can call tools forever. A
-   `tool_choice` that requires a call stays on the request every turn, so
-   set it back to `ToolChoice::Auto` with the results, or the model never
-   gets to answer.
+7. **Read a structured answer with `done.parse::<T>()`**, not
+   `serde_json::from_str(&done.text)`. It refuses an answer that did not finish
+   with `Stop`, which can still be valid JSON. Nothing validates the answer
+   against the schema: the type is the check.
 
-7. **Dropping the stream cancels the request** and closes the connection.
-   There is nothing to call. Conversely, a stream dropped early generated
-   tokens nobody read.
+8. **Match on `error.kind()`, and ask `error.is_retryable()`.** Not the text,
+   and not the kind for retrying: the server may have said otherwise.
+   `error.server_message()` is for the person who asked, not for logs, and is
+   left out of `Display` and `Debug` on purpose.
 
-8. **Errors are kinds, not strings.** Match on `error.kind()`, with a wildcard
-   arm (`ErrorKind` is `#[non_exhaustive]`). The server's own words are in
-   `error.server_message()`, deliberately absent from `Display` and `Debug`:
-   show them to a person, do not log them. See `references/errors.md`.
+9. **Nothing is retried unless asked**, with the `Retry` layer, and nothing once
+   the answer has started. Do not wrap `stream` in a loop that reads a
+   half-delivered answer again. Dropping the stream cancels the request.
 
-9. **Nothing is retried unless asked.** Retries are the opt-in `Retry` layer,
-   and nothing is ever retried once the answer has started. Do not wrap
-   `stream` in a retry loop that re-reads a half-delivered answer.
+10. **Keys and URLs are explicit.** svir reads no environment variable or
+    `.env` file unless told to: `.api_key(..)`, `.api_key_env("NAME")`,
+    `.api_key_file(path)`. A key never goes in the URL or in
+    `.header("authorization", ..)`. Plain HTTP works for loopback only, unless
+    `.allow_http()`; `https://` needs a TLS feature.
 
-10. **svir reads no environment variables on its own.** A key comes from
-    `.api_key(..)`, `.api_key_env("NAME")`, or `.api_key_file(path)`, all
-    explicit. Plain HTTP is accepted for loopback only; any other host needs
-    `https://` or `.allow_http()`. A header a gateway asks for is
-    `.header(name, value)`, never the Bearer key: `authorization` there is a
-    `Config` error. `https://` on the built-in transport needs a TLS feature
-    (`tls-ring`), off by default; a custom backend brings its own TLS.
+11. **Messages in JSON from elsewhere are not the application's own.** A
+    `Message` read from what a browser sent can claim the `system` role, and its
+    attachment can name any file the process can read, which then goes to the
+    model. Build the message from the text and the bytes, and turn paths off
+    with `.attachment_paths(false)`. See `references/requests.md`.
 
-11. **Decoding is strict by default.** A field svir does not know is an
-    error, not a guess. `.lenient()` on the builder skips unknown input; use
-    it for a server with extensions, not to hide a failure you have not read.
+12. **Decoding is strict.** A field svir does not know is an error, not a
+    guess. `.lenient()` is for a server with extensions, not a fix for an error
+    nobody read.
 
-12. **Public data types are `#[non_exhaustive]`.** Build them with their
-    constructors (`Request::new`, `Tool::new`, `ToolResult::new`,
-    `ToolResult::error`), not struct literals, and match enums with a
-    wildcard arm.
+13. **The text is what the server sent**, often with blank lines in front: trim
+    for display, store as is. Reasoning is apart, in `Event::Reasoning` and
+    `Completion::reasoning`: never show it as the answer. A lone `</think>` in
+    the text means the server's reasoning parser is off.
 
-13. **The text is what the server sent.** A server that separates reasoning
-    often starts the answer with blank lines. Trim for display; store as is.
-    A server without a reasoning parser can leave the reasoning in the text,
-    ending in a lone `</think>` svir does not split: turn the parser on.
+14. **A Messages request needs `max_tokens`**, or it is `Unsupported` before
+    anything is sent, as `Effort::Minimal` and `ResponseFormat::Json` are there.
+    Hosted Claude models reject `temperature`, and the newest ones a required
+    tool call: use `Tool::strict(true)`, and ask for the call in the prompt.
 
-14. **Read a structured answer with `done.parse::<T>()`**, not
-    `serde_json::from_str(&done.text)`. `parse` refuses an answer that did
-    not finish with `Stop` -- cut off, refused, filtered, or short of its
-    schema (`FinishReason::SchemaMismatch`) -- which can still
-    be valid JSON. Nothing validates the answer against the schema: the type
-    is the check. A refusal is `FinishReason::Refusal`, with the refusal as
-    the text.
+15. **Do not write the JSON body, SSE parsing, or the `Authorization` header by
+    hand.** If svir cannot express something, such as stop sequences, say so.
 
-15. **A Messages request needs `max_tokens`.** Without it the request is
-    `Unsupported` before anything is sent. `Effort::Minimal` and
-    `ResponseFormat::Json` have no Messages layout and are `Unsupported`
-    too; hosted Claude models reject `temperature`. The newest ones reject a
-    required tool call as well: use `Tool::strict(true)`, and ask for the call
-    in the prompt.
+## Before handing code back
 
-## Verify before you claim it works
+- [ ] `cargo check` is clean. `match` on a svir enum has a wildcard arm, and
+      svir's types are built with their constructors: both are
+      `#[non_exhaustive]`
+- [ ] The code ran against a server, or against `svir::testing`. A model ID the
+      server does not have, and a tool round trip without the assistant turn or
+      a result, compile cleanly
+- [ ] Tests need no live model: `MockServer` or `Scripted`, in
+      `references/client.md`
+- [ ] The tool loop has a bound, and the code after it looks at `finish`
+- [ ] `usage` is an `Option`: a server may not report it
+- [ ] No key is in the code, and no `server_message()` in a log
 
-```bash
-cargo check
-```
-
-`cargo check` catches the API mistakes. It cannot tell whether the server
-accepts the request, so run the code against one. Any OpenAI-compatible
-server will do; LM Studio listens on `http://127.0.0.1:1234` by default:
-
-```rust
-use svir::prelude::*;
-
-#[tokio::main]
-async fn main() -> Result<(), Error> {
-    let client = Client::openai("http://127.0.0.1:1234").build()?;
-
-    for model in client.list_models().await? {
-        println!("{}", model.id);
-    }
-
-    Ok(())
-}
-```
-
-Two mistakes compile cleanly and fail only against a server: a model ID the
-server does not have, and a tool round trip that leaves out the assistant
-turn or a result. Tool calling and images also depend on the model itself;
-a model without them ignores tools or fails.
-
-Tests must not depend on a live model. `svir::testing`, the `testing`
-feature in `[dev-dependencies]`, plays a scripted model server: `MockServer`
-on loopback, or `Scripted` as a backend with no socket. `references/client.md`
-shows both.
-
-## Conventions worth keeping
-
-* `use svir::prelude::*;` is the intended import. Layers are in
-  `svir::layer`, the codecs in `svir::openai::chat`,
-  `svir::openai::responses`, and `svir::anthropic::messages`, the HTTP seam
-  in `svir::http`, the scripted server in `svir::testing`.
-* Build one `Client` and clone it; clones share the connection pool and what
-  was learned about the server.
-* Return `svir::Error` or convert it; keep the kind. `error.is_retryable()`
-  says whether the same request can succeed later. Ask the error, not
-  `error.kind()`: the server may have said otherwise.
-* Reasoning goes to the user as reasoning, never as the answer. It arrives as
-  `Event::Reasoning` and stays in `Completion::reasoning`.
-* Do not write the JSON body, SSE parsing, or `Authorization` header by hand.
-  If svir cannot express something, say so; `Encoder` and `Decoder` are
-  public for a transport of one's own.
+`use svir::prelude::*;` is the intended import. Outside it: layers in
+`svir::layer`, `svir::Cache`, `svir::Limits`, `svir::Think`, the codecs in
+`svir::openai::chat`, `svir::openai::responses`, and
+`svir::anthropic::messages`, the HTTP seam in `svir::http`.

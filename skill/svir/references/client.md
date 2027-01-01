@@ -20,15 +20,14 @@ backend, and tests that need no server.
 
 ## The builder
 
-`Client::openai(url)`, `Client::openai_responses(url)` (svir 0.2.2), and
-`Client::anthropic()` (svir 0.2) return a `ClientBuilder`; every method takes
-`self` and returns it; `build()` returns `Result<Client, Error>`. The builder
-is the same for every wire API; what differs is in `responses.md` and
-`anthropic.md`.
+`Client::openai(url)`, `Client::openai_responses(url)`, and
+`Client::anthropic()` return a `ClientBuilder`; every method takes `self` and
+returns it; `build()` returns `Result<Client, Error>`. The builder is the same
+for every wire API; what differs is in `responses.md` and `anthropic.md`.
 
 | Method | Effect | Default |
 |---|---|---|
-| `base_url(url)` | Where the server is, in place of the constructor's (svir 0.2) | The constructor's |
+| `base_url(url)` | Where the server is, in place of the constructor's | The constructor's |
 | `api_key(key)` / `api_key_env(name)` / `api_key_file(path)` | Bearer authentication | None |
 | `header(name, value)` | A header sent with every request, for a gateway or a hosted endpoint | None |
 | `allow_http()` | Plain HTTP to a host that is not loopback | Refused |
@@ -39,7 +38,9 @@ is the same for every wire API; what differs is in `responses.md` and
 | `limits(Limits)` | Bounds on one response | 64 MiB, 256 KiB per event, 64 tool calls |
 | `think(Think)` | What to do with inline `<think>` tags | Split into reasoning |
 | `context_tokens(n)` | Refuse a request that cannot fit, before sending it | Off |
-| `image_tokens(n)` | The most one image counts for in that check (svir 0.2) | 16384 |
+| `image_tokens(n)` | The most one image counts for in that check | 16384 |
+| `lean_retry(bool)` | Send a rejected request again without its optional fields; see [Compatibility handling](#compatibility-handling) | On |
+| `attachment_paths(bool)` | Read attachments given as file paths. Turn it off when messages come from elsewhere; see `requests.md` | On |
 | `http(backend)` | Another HTTP backend | hyper |
 | `layer(l)` / `wrap(closure)` | Middleware around every call | None |
 
@@ -59,17 +60,14 @@ fn client() -> Result<Client, Error> {
 }
 ```
 
-`Client` is cheap to clone. Build one per server and clone it: clones share
-the connection pool and what was learned about the server. Its `Debug` shows
-the URL and never the key or a header's value.
+Build one `Client` per server and clone it: clones share the connection pool
+and what was learned about the server.
 
 `context_tokens(n)` refuses a request whose estimate plus `max_tokens` does
 not fit. The estimate is the body's bytes, which never underestimates text,
-with each image counted as its base64 length but no more than `image_tokens`
-(16384 by default, the most the common open vision encoders make of one
-image). A hosted model charges far less per image, roughly 1,500 to 5,000:
-set `image_tokens` to its figure. On svir 0.1, an image counted as all its
-bytes: leave `context_tokens` off with images there.
+with each image counted as its base64 length but no more than `image_tokens`. A
+hosted model charges far less per image than the default, roughly 1,500 to
+5,000: set `image_tokens` to its figure.
 
 ## The base URL
 
@@ -86,7 +84,7 @@ Messages endpoint.
 | The URL | Why |
 |---|---|
 | `http://` to a host that is not loopback | Keys and prompts would cross the network in the clear. Use `https://`, or `.allow_http()` for a trusted network |
-| `https://` without the `tls-ring` or the `tls-aws-lc` feature | Neither is on; the default build has no TLS (svir 0.2). A client with a custom backend is not refused (svir 0.2.2): the backend brings its TLS |
+| `https://` without the `tls-ring` or the `tls-aws-lc` feature | The default build has no TLS. A custom backend brings its own, and needs neither |
 | Credentials, a query, or a fragment in the URL | A key belongs in `api_key`, not in the URL |
 | No scheme (`127.0.0.1:1234`) | Write `http://127.0.0.1:1234` |
 
@@ -101,15 +99,15 @@ Loopback is `localhost`, `127.0.0.1`, and `[::1]`.
 | `.api_key_file(path)` | The file, when the client is built; surrounding whitespace is dropped |
 
 svir reads no variable and no `.env` file unless told to. The key is sent as
-`Authorization: Bearer ...` and never appears in `Debug`, `Display`, errors,
-or events. A local server without authentication needs no key at all.
+`Authorization: Bearer ...`. A local server without authentication needs no key
+at all.
 
 ## Extra headers
 
 A gateway or a hosted endpoint may ask for a header of its own: attribution,
 an organization or a project, or a key under a name other than
 `Authorization`. `header(name, value)` adds one to every request the client
-sends, the model listing included. Requires svir 0.1.4.
+sends, the model listing included.
 
 ```rust
 use svir::prelude::*;
@@ -122,22 +120,15 @@ fn client() -> Result<Client, Error> {
 }
 ```
 
-* Names are not case-sensitive and are sent lowercase; setting a name again
-  replaces the earlier value.
+* Setting a name again replaces the earlier value.
 * Every value is treated as a credential: withheld from `Debug`, errors, and
-  events, and sent marked sensitive by the built-in backend.
-* svir reads no environment variable for a header. Read it with
-  `std::env::var(..)` and pass the value.
-* `build()` fails with `ErrorKind::Config` for a name that is not a header
-  name, a value with a line break, another control character, or text that
-  is not ASCII, and the headers svir writes itself or that frame the
-  request: `authorization`, `content-type`, `content-length`, `accept`,
-  `host`, `transfer-encoding`, `connection`, and `anthropic-version`
-  (svir 0.2). **The Bearer key goes through
-  `api_key`, never `.header("authorization", ..)`.** A key a gateway wants
-  under another name, `api-key` or `x-api-key`, goes through `header`.
-* The headers are the client's, the same on every request. There are no
-  headers per request; a layer works above HTTP and cannot add one.
+  events.
+* `build()` fails with `ErrorKind::Config` for a value with a line break or text
+  that is not ASCII, and for the headers svir writes itself or that frame the
+  request: `authorization`, `content-type`, `content-length`, `accept`, `host`,
+  `transfer-encoding`, `connection`, and `anthropic-version`. A key a gateway
+  wants under another name, `api-key` or `x-api-key`, goes through `header`.
+* There are no headers per request; a layer works above HTTP and cannot add one.
 
 ## Timeouts
 
@@ -168,9 +159,9 @@ async fn models(client: &Client) -> Result<Vec<String>, Error> {
 ```
 
 The listing is what the server reports, unfiltered: embedding and speech
-models are in it next to chat models. `Model` has `id` and an optional
-`name`. From the Messages API it is every page, and `name` is the model's
-`display_name`.
+models are in it next to chat models. `Model` has `id` and an optional `name`.
+All of its pages together take at most 5 minutes (`Timeout`), 100 requests, and
+8 MiB, or `wire_bytes` when that is less (`ResponseLimit`).
 
 ## Layers
 
@@ -181,43 +172,28 @@ last.
 | Layer | Behavior |
 |---|---|
 | `Retry::connect(n)` | Retries a call whose request never reached the server: a refused or timed-out connection. Always safe |
-| `Retry::transient(n)` | Also retries what `error.is_retryable()` says may pass, before the answer started: timeouts, rate limits, server errors, and whatever the server marks with `x-should-retry` (svir 0.2.3) |
-| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set; it doubles each time, up to 30 s, less a random share of up to a quarter (svir 0.2.3). A wait the server asks for wins, and is kept as it is |
-| `.jitter(false)` on either | Waits exactly the backoff, without the random share: for a test that pins the waits (svir 0.2.3) |
+| `Retry::transient(n)` | Also retries what `error.is_retryable()` says may pass, before the answer started: timeouts, rate limits, server errors, and whatever the server marks with `x-should-retry` |
+| `.backoff(d)` on either | The wait before the first retry, 500 ms unless set; it doubles each time, up to 30 s, less a random share of up to a quarter. A wait the server asks for wins, and is kept as it is |
+| `.jitter(false)` on either | Waits exactly the backoff, without the random share: for a test that pins the waits |
 | `Timeout::first_token(d)` | Nothing of the answer (text, reasoning, a piece of a tool call) within `d` of the call |
 | `Timeout::idle(d)` | The server silent for `d` |
 | `Timeout::total(d)` | The answer not complete within `d` of the call |
-| `Trace` (feature `tracing`) | Reports each call through `tracing`: model, timings, request ID (svir 0.2.3), finish, token counts, failures. Never text, reasoning, or the server's messages |
+| `Trace` (feature `tracing`) | Reports each call through `tracing`. Never text, reasoning, or the server's messages |
 
-What to know before adding `Retry`:
-
-* **Only a call that failed before the response started is retried.** Once
-  the answer streams, nothing is: the caller has seen part of it.
-* `Retry::transient` can repeat a request the server did receive. That is
-  fine for a model call, which changes nothing on the server, and it costs
-  tokens.
+* `Retry::transient` can repeat a request the server did receive. That changes
+  nothing on the server, and it costs tokens.
 * Put `Retry` outside `Timeout` (add it first) so that each attempt gets its
   own deadline.
-* Layers work on events. `client.send()` and `client.list_models()` do not
-  pass through them.
+* `client.send()` and `client.list_models()` do not pass through layers.
 
-`Trace` is a unit struct, added like any other layer. It is the place to
-start before writing a logging layer of one's own:
-
-```rust
-use svir::layer::Trace;
-use svir::prelude::*;
-
-fn traced() -> Result<Client, Error> {
-    Client::openai("http://127.0.0.1:1234").layer(Trace).build()
-}
-```
+`Trace` is a unit struct: `.layer(svir::layer::Trace)`. Start with it before
+writing a logging layer of one's own.
 
 | Level | Message | Fields |
 |---|---|---|
 | `debug` | `request` | `model`, `messages` (how many) |
 | `debug` | `response started` | `model`, `request_id`, `elapsed_ms` |
-| `info` | `answer complete` | `model`, `finish`, `request_id`, `left_out` (svir 0.2.5), `input_tokens`, `output_tokens`, `elapsed_ms` |
+| `info` | `answer complete` | `model`, `finish`, `request_id`, `left_out`, `input_tokens`, `output_tokens`, `elapsed_ms` |
 | `warn` | `request failed`, `answer failed` | `model`, `kind`, `request_id`, `elapsed_ms` |
 
 Nothing is printed until the application installs a `tracing` subscriber.
@@ -298,32 +274,25 @@ cannot rewrite events.
 
 ## Compatibility handling
 
-This is Chat Completions only: a Responses or Messages client sends each
-request once.
+Chat Completions only: a Responses or Messages client sends each request once.
 
-Some servers reject optional fields, `reasoning_effort` and `stream_options`,
-with a 400 or 422, and some models take one level of effort and refuse
-another. The client then sends the request again, giving up one field at a
-time: first without the effort, and if that is rejected too, without asking
-for usage either, three requests at most. The attempt that is answered shows
-which field was refused, and later requests to that model, from this client
-and its clones, leave it out from the start. Nothing was generated by a
-rejected request, so this is not a retry in the sense above, and it is on by
-default.
+Some servers reject the optional fields, `reasoning_effort` and
+`stream_options`, with a 400 or 422, and some models refuse one level of
+effort. The client then sends the request again, first without the effort, and
+if that is rejected too, without asking for usage either: three requests at
+most. What was refused is remembered, for that model and that level, as long as
+the client and its clones live. Nothing was generated by a rejected request.
 
-* **A refusal is of one level, by one model** (svir 0.2.5). When a model
-  refuses `High`, `Medium` is still sent and usage still asked for. On svir
-  0.2.4 and older, one refusal drops both fields for every model and level.
-* It lasts as long as the client and its clones.
 * A request rejected for another reason goes through the same attempts. If
   none is answered, the first error is reported, and nothing is remembered.
-* A context overflow (`ContextOverflow`) or a prompt the content filter
-  blocked (`ContentFilter`) is reported as it is, without another attempt:
-  sent again, a blocked prompt would be billed again.
+* `ContextOverflow` and `ContentFilter` are reported at once, without another
+  attempt.
+* A tool choice and a response format are not optional: every attempt keeps
+  them, and a server that does not take them fails the request with
+  `Unsupported`. Do not catch that and resend without them.
 
-`left_out` (svir 0.2.5) says which optional fields the request set and the
-client did not send. Check it where the code relies on the effort it asked
-for:
+`left_out` says which optional fields the request set and the client did not
+send. Check it where the code relies on the effort it asked for:
 
 ```rust
 use svir::prelude::*;
@@ -338,73 +307,42 @@ async fn ask(client: &Client, request: &Request) -> Result<Completion, Error> {
 }
 ```
 
-* `left_out.reasoning` is the effort; `left_out.usage` is the asking for token
-  counts, and `Completion::usage` is then `None`.
-* It is on the completion, in its serde form, and on `EventStream` and
-  `RawStream` as `stream.left_out()`, before the first event.
-* It says what was not sent, not what the model did instead: it reasons at its
-  own default effort, which can be more than was asked for.
+`left_out.usage` is the asking for token counts. Both are also on
+`stream.left_out()`, before the first event. The model reasons at its own
+default effort then, which can be more than was asked for.
 
-A tool choice and a response format are not optional fields: the answer has
-to meet them. Every attempt keeps them, a request that carries them and
-no optional field is not sent twice, and a server that does not take them
-fails the request with `Unsupported`, the status, and its message. Do not
-catch that and resend without them: the answer would not be what the code
-acts on.
-
-Turn these attempts off when the code records the settings it asked
-with, or counts its own attempts (svir 0.1.7):
-
-```rust
-use svir::prelude::*;
-
-fn client() -> Result<Client, Error> {
-    Client::openai("http://127.0.0.1:8000")
-        .lean_retry(false)
-        .build()
-}
-```
-
-The rejection is then the call's error, `Unsupported` with the status and
-the server's message, and nothing is learned: the next request carries the
-fields again.
+`.lean_retry(false)` turns the attempts off, for code that records the settings
+it asked with or counts its own attempts. The rejection is then the call's
+error, `Unsupported` with the status and the server's message.
 
 ## TLS and the crypto provider
 
-The default build has no TLS (svir 0.2): plain HTTP is all a server on
-loopback needs. HTTPS is rustls with the webpki roots and HTTP/2 by ALPN, with
-the crypto provider the build chooses:
+HTTPS is rustls with the webpki roots and HTTP/2 by ALPN, with the crypto
+provider the build chooses:
 
 | Feature | Provider |
 |---|---|
-| `tls-ring` | ring. Builds without a C toolchain everywhere. No post-quantum key exchange, for which rustls has deprecated the provider; it works as before |
-| `tls-aws-lc` | aws-lc-rs. Prefers a post-quantum key exchange, `X25519MLKEM768` (svir 0.2.4). With both features on, this one is used |
+| `tls-ring` | ring. Builds without a C toolchain everywhere. No post-quantum key exchange |
+| `tls-aws-lc` | aws-lc-rs. Prefers a post-quantum key exchange. With both features on, this one is used |
 
 ```toml
 [dependencies]
 svir = { version = "0.2", features = ["tls-ring"] }
 ```
 
-On svir 0.1 the feature was `tls`, on by default; `tls-ring` does not exist
-there. svir passes its provider to rustls explicitly, so it works with either.
 The choice matters to the rest of the build: rustls picks a process-wide
 default provider only when exactly one is compiled in. If another dependency
-brings aws-lc-rs (reqwest can), take `tls-aws-lc`; with ring added, code that
-relies on the default (`ClientConfig::builder()`) panics.
-
-The other fix is in the code that relies on the default: pass a provider
-there too, or install one at startup with `CryptoProvider::install_default`.
-
-A custom backend brings its own TLS, so a client with one takes an
-`https://` URL without either feature (svir 0.2.2; 0.2.0 and 0.2.1 refused
-it whatever the backend). Plain HTTP to a host that is not loopback still
-needs `.allow_http()`.
+brings aws-lc-rs (reqwest can), take `tls-aws-lc`: with ring added, code that
+calls `ClientConfig::builder()` panics with "no process-level CryptoProvider
+available". The other fix is there: pass a provider, or install one at startup
+with `CryptoProvider::install_default`. svir always passes its own.
 
 ## A custom HTTP backend
 
 The built-in backend is hyper with rustls: no redirects, no proxies, the
 default roots. For a proxy, client certificates, or other roots, implement
-`svir::http::Backend` over an HTTP client that has them.
+`svir::http::Backend` over an HTTP client that has them. The caller's crate
+usually needs `bytes` and `futures-core` for it.
 
 ```rust
 use svir::http::{Backend, BoxBody, HttpRequest, HttpResponse};
@@ -461,7 +399,7 @@ since a layer is tied to the backend it was added for.
 
 ## Tests without a server
 
-`svir::testing` (svir 0.2.2, feature `testing`) plays a scripted model server
+`svir::testing` (feature `testing`) plays a scripted model server
 and records what the client sent, so code that calls a model is tested with
 no server, network, or credentials:
 
@@ -521,5 +459,3 @@ async fn the_tool_result_goes_back() -> Result<(), Box<dyn std::error::Error>> {
   `headers`, and `body`, with `header(name)` and `json()`. `closed()` and
   `closed_within(d)` show that dropping a stream let the response go;
   `push(reply)` and `remaining()` manage the script.
-* On svir 0.2.1 and older there is no `svir::testing`: a `Backend` of one's
-  own returns a canned `text/event-stream` body instead.

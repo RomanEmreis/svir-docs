@@ -49,7 +49,8 @@ fn client() -> Result<Client<Mine>, Error> {
   добавленные через [`.header(..)`](./configuration#extra-headers). **Любое
   значение, кроме `content-type` и `accept`, может быть учётными данными**:
   не пишите его в логи и отправляйте с пометкой sensitive, где ваш
-  HTTP-клиент это умеет. `Debug` у `HttpRequest` их скрывает.
+  HTTP-клиент это умеет. `Debug` у `HttpRequest` их скрывает, а `Debug` у
+  `HttpResponse` — те, что прислал сервер.
 - `request.body` — это `Some(HttpBody { length, stream })`. Отправляйте его с
   `Content-Length: length`, а не chunked: не каждый сервер модели принимает
   chunked-запрос. `stream` отдаёт `Result<Bytes, Error>`.

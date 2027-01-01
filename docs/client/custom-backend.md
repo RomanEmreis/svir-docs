@@ -49,7 +49,8 @@ fn client() -> Result<Client<Mine>, Error> {
   headers added with [`.header(..)`](./configuration#extra-headers). **Every
   value but those of `content-type` and `accept` may be a credential**: keep
   it out of logs, and send it marked sensitive where your HTTP client can.
-  `HttpRequest`'s `Debug` withholds them.
+  `HttpRequest`'s `Debug` withholds them, and `HttpResponse`'s what the server
+  sent.
 - `request.body` is `Some(HttpBody { length, stream })`. Send it with
   `Content-Length: length`, not chunked: not every model server accepts a
   chunked request. `stream` yields `Result<Bytes, Error>`.

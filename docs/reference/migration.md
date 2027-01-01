@@ -18,6 +18,28 @@ Each release splits its changes in two:
 - **Compiles, answers differently**: nothing flags these, so the entry says what
   to look for.
 
+## 0.2.7
+
+### Compiles, answers differently {/* #027-compiles-answers-differently */}
+
+- **An answer that contradicts itself is not completed.** On the Messages API, a
+  second stop reason that differs from the first is `Protocol`, and a block after
+  the stop reason `Unsupported`. On the Responses API, a `response.completed`
+  whose response says that it is incomplete or failed is read as that, and a call
+  marked `incomplete` in a response that completed is `Protocol`. Such an answer
+  completed before, with calls that could be cut short: look at scripted streams
+  in your tests.
+- **A model listing and an answer have more bounds.** A listing takes at most 5
+  minutes, 100 pages, and 8 MiB, and an answer from the Messages or Responses API
+  has at most 16,384 parts; more is `ResponseLimit`, and the time `Timeout`. A
+  Messages listing with a `has_more`, `last_id`, or `display_name` of the wrong
+  type is `Protocol`.
+- **Logs and errors read differently.** The `Trace` layer records `model` as a
+  string, which a subscriber may print in quotes. A transport error no longer
+  has the HTTP/2 error code or the names in a refused certificate, and
+  `server_message()` has `<withheld>` in place of a
+  [key the server repeated](../errors#the-servers-own-message).
+
 ## 0.2.6
 
 ### Compiles, answers differently {/* #026-compiles-answers-differently */}
